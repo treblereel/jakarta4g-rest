@@ -6,17 +6,25 @@
 
     <groupId>org.treblereel.gwt.jakarta.rest</groupId>
     <artifactId>jakarta4g-rest-parent</artifactId>
-    <version>0.1-SNAPSHOT</version>
+    <version>0.1</version>
     <packaging>pom</packaging>
 
     <name>GWT/J2CL Jakarta REST parent</name>
     <description>Client-side Jakarta JAX-RS proxy generator for J2CL</description>
+    <url>https://github.com/treblereel/jakarta4g-rest</url>
 
     <modules>
         <module>api</module>
         <module>processor</module>
         <module>tests</module>
     </modules>
+
+    <scm>
+        <connection>scm:git:git://github.com/treblereel/jakarta4g-rest.git</connection>
+        <developerConnection>scm:git:ssh://github.com/treblereel/jakarta4g-rest.git</developerConnection>
+        <url>https://github.com/treblereel/jakarta4g-rest/tree/master</url>
+        <tag>HEAD</tag>
+    </scm>
 
     <licenses>
         <license>
@@ -31,53 +39,54 @@
         <url>https://github.com/treblereel</url>
     </organization>
 
+    <developers>
+        <developer>
+            <id>treblereel</id>
+            <name>treblereel</name>
+            <url>https://github.com/treblereel</url>
+        </developer>
+    </developers>
+
     <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <elemental2.version>1.2.1</elemental2.version>
-        <jsinterop.base.version>1.0.1</jsinterop.base.version>
-        <mapper.json.version>0.8</mapper.json.version>
-        <jakarta.rest.api.version>0.8</jakarta.rest.api.version>
-
-        <auto.common.version>0.11</auto.common.version>
-        <auto.service.version>1.0-rc6</auto.service.version>
-        <javaparser.version>3.13.1</javaparser.version>
-
-        <maven.compiler.version>3.8.0</maven.compiler.version>
+        <maven.compiler.version>3.15.0</maven.compiler.version>
         <maven.source.version>3.2.1</maven.source.version>
-        <maven.deploy.plugin>2.8.2</maven.deploy.plugin>
+        <maven.shade.plugin>3.5.1</maven.shade.plugin>
         <maven.gpg.plugin>1.6</maven.gpg.plugin>
         <maven.javadoc.plugin>3.2.0</maven.javadoc.plugin>
+        <maven.flatten.plugin>1.5.0</maven.flatten.plugin>
+        <maven.central.publishing.plugin>0.9.0</maven.central.publishing.plugin>
+
+        <!-- generation related deps -->
+        <javaparser.version>3.13.1</javaparser.version>
+
+        <auto.common.version>1.2.2</auto.common.version>
+        <auto.service.version>1.1.1</auto.service.version>
+
+        <!-- J2CL deps -->
+        <mapper.json.version>0.10</mapper.json.version>
+        <jakarta.rest.api.version>0.8</jakarta.rest.api.version>
+        <j2cl.platform.version>20260527-1</j2cl.platform.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <groupId>org.treblereel.j2cl.platform</groupId>
+                <artifactId>bom</artifactId>
+                <version>${j2cl.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
                 <groupId>org.treblereel.gwt.jakarta</groupId>
                 <artifactId>jax-rs</artifactId>
                 <version>${jakarta.rest.api.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.google.elemental2</groupId>
-                <artifactId>elemental2-core</artifactId>
-                <version>${elemental2.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.google.elemental2</groupId>
-                <artifactId>elemental2-dom</artifactId>
-                <version>${elemental2.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.google.elemental2</groupId>
-                <artifactId>elemental2-promise</artifactId>
-                <version>${elemental2.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.google.jsinterop</groupId>
-                <artifactId>base</artifactId>
-                <version>${jsinterop.base.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.treblereel.gwt.json.mapper</groupId>
@@ -103,11 +112,49 @@
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven.compiler.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${maven.source.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-shade-plugin</artifactId>
+                    <version>${maven.shade.plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>${maven.javadoc.plugin}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>${maven.gpg.plugin}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven.compiler.version}</version>
+                <configuration>
+                    <source>${maven.compiler.source}</source>
+                    <target>${maven.compiler.target}</target>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>${maven.source.version}</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -118,23 +165,35 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>${maven.javadoc.plugin}</version>
+                <configuration>
+                    <failOnError>false</failOnError>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 
     <profiles>
         <profile>
             <id>release</id>
+            <modules>
+                <module>api</module>
+                <module>processor</module>
+            </modules>
             <build>
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>
-                        <version>${maven.javadoc.plugin}</version>
                         <configuration>
                             <failOnError>false</failOnError>
                         </configuration>
                         <executions>
                             <execution>
+                                <id>attach-javadocs</id>
                                 <goals>
                                     <goal>jar</goal>
                                 </goals>
@@ -144,7 +203,6 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>${maven.gpg.plugin}</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -156,12 +214,38 @@
                         </executions>
                     </plugin>
                     <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-deploy-plugin</artifactId>
-                        <version>${maven.deploy.plugin}</version>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>${maven.central.publishing.plugin}</version>
+                        <extensions>true</extensions>
                         <configuration>
-                            <skip>false</skip>
+                            <publishingServerId>central</publishingServerId>
                         </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>flatten-maven-plugin</artifactId>
+                        <version>${maven.flatten.plugin}</version>
+                        <configuration>
+                            <flattenMode>oss</flattenMode>
+                            <updatePomFile>true</updatePomFile>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>flatten</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>flatten</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <id>flatten.clean</id>
+                                <phase>clean</phase>
+                                <goals>
+                                    <goal>clean</goal>
+                                </goals>
+                            </execution>
+                        </executions>
                     </plugin>
                 </plugins>
             </build>

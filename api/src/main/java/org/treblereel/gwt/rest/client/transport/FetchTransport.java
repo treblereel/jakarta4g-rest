@@ -70,7 +70,7 @@ public class FetchTransport implements RestTransport {
 
     private Map<String, String> extractHeaders(Response response) {
         Map<String, String> headers = new HashMap<>();
-        JsIteratorIterable<JsArray<String>> entries = response.headers.entries();
+        JsIteratorIterable<JsArray<String>, Object, Object> entries = response.headers.entries();
         JsIIterableResult<JsArray<String>> next = entries.next();
         while (!next.isDone()) {
             JsArray<String> entry = next.getValue();

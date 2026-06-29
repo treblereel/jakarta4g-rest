@@ -316,7 +316,7 @@ public abstract class AbstractRestProxy {
         String base = config.getBaseUrl();
         String url;
         if (base.isEmpty()) {
-            url = "/" + path;
+            url = path.startsWith("/") ? path : "/" + path;
         } else if (base.endsWith("/") || path.startsWith("/")) {
             url = base + path;
         } else {
