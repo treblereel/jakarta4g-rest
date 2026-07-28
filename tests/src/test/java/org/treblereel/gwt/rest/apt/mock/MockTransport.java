@@ -18,6 +18,7 @@ package org.treblereel.gwt.rest.apt.mock;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,7 @@ public class MockTransport implements RestTransport {
     private Throwable cannedError;
     private int callCount;
     private final List<Object> responseSequence = new ArrayList<>();
+    private final List<Map<String, String>> capturedHeaders = new ArrayList<>();
     private int sequenceIndex;
 
     public void setResponse(int status, String body) {
@@ -76,10 +78,15 @@ public class MockTransport implements RestTransport {
         return callCount;
     }
 
+    public List<Map<String, String>> getCapturedHeaders() {
+        return capturedHeaders;
+    }
+
     @Override
     public void send(RestRequest request, TransportCallback callback) {
         this.lastRequest = request;
         this.callCount++;
+        this.capturedHeaders.add(new LinkedHashMap<>(request.getHeaders()));
 
         if (!responseSequence.isEmpty()) {
             if (sequenceIndex < responseSequence.size()) {

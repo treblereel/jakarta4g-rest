@@ -18,6 +18,7 @@ package org.treblereel.gwt.rest.apt;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -320,5 +321,94 @@ public class TimeoutRetryTest {
         caller.call(r -> result[0] = (String) r).getById("1");
 
         assertEquals("ok", result[0]);
+    }
+
+    @Test
+    public void testRetry_401WithBearerTokenRefresh() {
+        String[] currentToken = {"expired-token"};
+
+        transport.addSequenceResponse(401, "Unauthorized", "");
+        transport.addSequenceResponse(200, "protected-data");
+
+        Caller<SimpleService> caller = new SimpleService_RestCaller(
+                RestConfig.builder()
+                        .baseUrl("http://localhost")
+                        .transport(transport)
+                        .bearerToken(() -> currentToken[0])
+                        .retryPolicy(RetryPolicy.builder()
+                                .maxRetries(1)
+                                .condition((resp, err, attempt) ->
+                                        resp != null && resp.getStatusCode() == 401)
+                                .build())
+                        .responseFilter((reqCtx, respCtx) -> {
+                            if (respCtx.getStatusCode() == 401) {
+                                currentToken[0] = "refreshed-token";
+                            }
+                        })
+                        .build());
+
+        String[] result = new String[1];
+        caller.call(r -> result[0] = (String) r).getById("1");
+
+        assertEquals("protected-data", result[0]);
+        assertEquals(2, transport.getCallCount());
+        assertEquals("Bearer expired-token",
+                transport.getCapturedHeaders().get(0).get("Authorization"));
+        assertEquals("Bearer refreshed-token",
+                transport.getCapturedHeaders().get(1).get("Authorization"));
+    }
+
+    @Test
+    public void testRetry_bearerTokenRemovedWhenSupplierReturnsNull() {
+        String[] currentToken = {"some-token"};
+
+        transport.addSequenceResponse(401, "Unauthorized", "");
+        transport.addSequenceResponse(200, "ok");
+
+        Caller<SimpleService> caller = new SimpleService_RestCaller(
+                RestConfig.builder()
+                        .baseUrl("http://localhost")
+                        .transport(transport)
+                        .bearerToken(() -> currentToken[0])
+                        .retryPolicy(RetryPolicy.builder()
+                                .maxRetries(1)
+                                .condition((resp, err, attempt) ->
+                                        resp != null && resp.getStatusCode() == 401)
+                                .build())
+                        .responseFilter((reqCtx, respCtx) -> {
+                            if (respCtx.getStatusCode() == 401) {
+                                currentToken[0] = null;
+                            }
+                        })
+                        .build());
+
+        String[] result = new String[1];
+        caller.call(r -> result[0] = (String) r).getById("1");
+
+        assertEquals("ok", result[0]);
+        assertEquals("Bearer some-token",
+                transport.getCapturedHeaders().get(0).get("Authorization"));
+        assertNull(transport.getCapturedHeaders().get(1).get("Authorization"));
+    }
+
+    @Test
+    public void testRetry_noBearerSupplierSkipsRefresh() {
+        transport.addSequenceResponse(503, "Service Unavailable", "");
+        transport.addSequenceResponse(200, "recovered");
+
+        Caller<SimpleService> caller = new SimpleService_RestCaller(
+                RestConfig.builder()
+                        .baseUrl("http://localhost")
+                        .transport(transport)
+                        .retryPolicy(RetryPolicy.defaultPolicy())
+                        .build());
+
+        String[] result = new String[1];
+        caller.call(r -> result[0] = (String) r).getById("1");
+
+        assertEquals("recovered", result[0]);
+        assertEquals(2, transport.getCallCount());
+        assertNull(transport.getCapturedHeaders().get(0).get("Authorization"));
+        assertNull(transport.getCapturedHeaders().get(1).get("Authorization"));
     }
 }

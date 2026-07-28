@@ -240,12 +240,25 @@ public abstract class AbstractRestProxy {
             TransportCallback resultCallback, int attempt) {
         int delay = config.getRetryPolicy().getDelayForAttempt(attempt);
         Scheduler scheduler = config.getScheduler();
-        Runnable retry = () -> sendWithRetry(request, reqCtx,
-                resultCallback, attempt + 1);
+        Runnable retry = () -> {
+            refreshBearerToken(reqCtx);
+            sendWithRetry(request, reqCtx, resultCallback, attempt + 1);
+        };
         if (scheduler != null) {
             scheduler.schedule(retry, delay);
         } else {
             retry.run();
+        }
+    }
+
+    private void refreshBearerToken(ClientRequestContext reqCtx) {
+        if (config.getBearerTokenSupplier() != null) {
+            String token = config.getBearerTokenSupplier().get();
+            if (token != null && !token.isEmpty()) {
+                reqCtx.getHeaders().put("Authorization", "Bearer " + token);
+            } else {
+                reqCtx.getHeaders().remove("Authorization");
+            }
         }
     }
 
