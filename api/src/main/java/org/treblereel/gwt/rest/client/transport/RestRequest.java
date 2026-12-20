@@ -26,6 +26,7 @@ public class RestRequest {
     private final Map<String, String> headers;
     private final String body;
     private final Object rawBody;
+    private final ResponseType responseType;
 
     public RestRequest(String url, String method, Map<String, String> headers, String body) {
         this(url, method, headers, body, null);
@@ -33,6 +34,13 @@ public class RestRequest {
 
     public RestRequest(String url, String method, Map<String, String> headers,
             String body, Object rawBody) {
+        this(url, method, headers, body, rawBody, ResponseType.TEXT);
+    }
+
+    /** @param responseType how the transport reads the body of a successful response */
+    public RestRequest(String url, String method, Map<String, String> headers,
+            String body, Object rawBody, ResponseType responseType) {
+        this.responseType = responseType != null ? responseType : ResponseType.TEXT;
         this.url = url;
         this.method = method;
         this.headers = headers != null ? headers : Collections.emptyMap();
@@ -58,6 +66,10 @@ public class RestRequest {
 
     public Object getRawBody() {
         return rawBody;
+    }
+
+    public ResponseType getResponseType() {
+        return responseType;
     }
 
     public boolean hasRawBody() {

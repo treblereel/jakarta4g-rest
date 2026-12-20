@@ -17,6 +17,7 @@
 package org.treblereel.gwt.rest.apt.generator;
 
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -60,6 +61,26 @@ public class MapperRefResolver {
         return type.toString().equals("java.lang.String");
     }
 
+    public boolean isByteArray(TypeMirror type) {
+        return type.getKind() == TypeKind.ARRAY
+                && ((ArrayType) type).getComponentType().getKind() == TypeKind.BYTE;
+    }
+
+    /** A {@link java.nio.ByteBuffer}: emulated by gwt-nio in J2CL and GWT2. */
+    public boolean isByteBuffer(TypeMirror type) {
+        return type.toString().equals("java.nio.ByteBuffer");
+    }
+
+    /** A browser {@code Blob}, which only a browser transport can produce. */
+    public boolean isBlob(TypeMirror type) {
+        return type.toString().equals("elemental2.dom.Blob");
+    }
+
+    /** A type whose value is the body as bytes, not as text: such as a downloaded file. */
+    public boolean isBinary(TypeMirror type) {
+        return isByteArray(type) || isByteBuffer(type) || isBlob(type);
+    }
+
     public boolean isPrimitive(TypeMirror type) {
         return type.getKind().isPrimitive();
     }
@@ -80,7 +101,8 @@ public class MapperRefResolver {
         if (type.getKind() == TypeKind.VOID) {
             return false;
         }
-        if (isPrimitive(type) || isBoxedPrimitive(type) || isString(type)) {
+        if (isPrimitive(type) || isBoxedPrimitive(type) || isString(type)
+                || isBinary(type)) {
             return false;
         }
         return true;

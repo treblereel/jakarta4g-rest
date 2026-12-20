@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module>
+    <inherits name="com.google.gwt.junit.JUnit"/>
+    <inherits name="org.treblereel.gwt.rest.REST"/>
+
+    <source path=""/>
+</module>

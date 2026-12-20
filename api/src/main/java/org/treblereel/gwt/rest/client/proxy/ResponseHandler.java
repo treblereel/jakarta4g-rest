@@ -16,7 +16,20 @@
 
 package org.treblereel.gwt.rest.client.proxy;
 
+import org.treblereel.gwt.rest.client.RestResponse;
+import org.treblereel.gwt.rest.client.transport.ResponseType;
+
 public interface ResponseHandler<R> {
     R deserialize(String body);
     boolean isVoid();
+
+    /** Turns a successful response into the result; by default, from its text body. */
+    default R deserialize(RestResponse response) {
+        return deserialize(response.getBody());
+    }
+
+    /** How the transport must read the body of a successful response. */
+    default ResponseType responseType() {
+        return ResponseType.TEXT;
+    }
 }

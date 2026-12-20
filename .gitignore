@@ -40,3 +40,5 @@ build/
 .mcp.json
 .claude
 .idea
+### Maven flatten plugin ###
+.flattened-pom.xml

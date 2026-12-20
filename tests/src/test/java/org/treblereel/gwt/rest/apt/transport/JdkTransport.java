@@ -26,11 +26,13 @@ import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.treblereel.gwt.rest.client.RestResponse;
+import org.treblereel.gwt.rest.client.transport.ResponseType;
 import org.treblereel.gwt.rest.client.transport.RestRequest;
 import org.treblereel.gwt.rest.client.transport.RestTransport;
 import org.treblereel.gwt.rest.client.transport.TransportCallback;
@@ -39,6 +41,11 @@ public class JdkTransport implements RestTransport {
 
     @Override
     public void send(RestRequest request, TransportCallback callback) {
+        if (request.getResponseType() == ResponseType.BLOB) {
+            callback.onError(new UnsupportedOperationException(
+                    "A Blob response needs a browser transport"));
+            return;
+        }
         if ("PATCH".equalsIgnoreCase(request.getMethod())) {
             sendViaHttpClient(request, callback);
             return;
@@ -52,7 +59,12 @@ public class JdkTransport implements RestTransport {
                 conn.setRequestProperty(header.getKey(), header.getValue());
             }
 
-            if (request.getBody() != null && !request.getBody().isEmpty()) {
+            if (request.getRawBody() instanceof byte[]) {
+                conn.setDoOutput(true);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write((byte[]) request.getRawBody());
+                }
+            } else if (request.getBody() != null && !request.getBody().isEmpty()) {
                 conn.setDoOutput(true);
                 try (OutputStream os = conn.getOutputStream()) {
                     os.write(request.getBody().getBytes("UTF-8"));
@@ -63,11 +75,13 @@ public class JdkTransport implements RestTransport {
             String statusText = conn.getResponseMessage();
 
             InputStream is = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
-            String body = "";
+            boolean binary = status < 300 && request.getResponseType() == ResponseType.BINARY;
+            byte[] bytes = new byte[0];
             if (is != null) {
-                body = readStream(is);
+                bytes = readBytes(is);
                 is.close();
             }
+            String body = binary ? null : new String(bytes, "UTF-8");
 
             Map<String, String> responseHeaders = new HashMap<>();
             for (Map.Entry<String, List<String>> entry : conn.getHeaderFields().entrySet()) {
@@ -77,7 +91,8 @@ public class JdkTransport implements RestTransport {
             }
 
             conn.disconnect();
-            callback.onSuccess(new RestResponse(status, statusText, body, responseHeaders));
+            callback.onSuccess(new RestResponse(status, statusText, body, responseHeaders,
+                    binary ? ByteBuffer.wrap(bytes) : null));
         } catch (IOException e) {
             callback.onError(e);
         }
@@ -112,6 +127,12 @@ public class JdkTransport implements RestTransport {
         } catch (Exception e) {
             callback.onError(e);
         }
+    }
+
+    private byte[] readBytes(InputStream is) throws IOException {
+        ByteArrayOutputStream result = new ByteArrayOutputStream();
+        is.transferTo(result);
+        return result.toByteArray();
     }
 
     private String readStream(InputStream is) throws IOException {

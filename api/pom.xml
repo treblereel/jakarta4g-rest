@@ -5,7 +5,7 @@
     <parent>
         <artifactId>jakarta4g-rest-parent</artifactId>
         <groupId>org.treblereel.gwt.jakarta.rest</groupId>
-        <version>0.2</version>
+        <version>0.3-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -35,6 +35,10 @@
         <dependency>
             <groupId>com.google.jsinterop</groupId>
             <artifactId>base</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.treblereel.gwt.nio</groupId>
+            <artifactId>gwt-nio</artifactId>
         </dependency>
         <dependency>
             <groupId>org.treblereel.gwt.json.mapper</groupId>

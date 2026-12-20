@@ -52,10 +52,20 @@ public abstract class AbstractRestProxy {
         return config;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected <R> void doSend(String httpMethod, String path,
             Map<String, String> headers, Map<String, String> queryParams,
             String body, ResponseHandler<R> handler) {
+        doSend(httpMethod, path, headers, queryParams, body, null, handler);
+    }
+
+    /**
+     * @param rawBody a body that is sent as it is instead of {@code body}, such as the
+     *     {@code byte[]} of a method that consumes a file; null if there is none
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    protected <R> void doSend(String httpMethod, String path,
+            Map<String, String> headers, Map<String, String> queryParams,
+            String body, Object rawBody, ResponseHandler<R> handler) {
 
         String url = buildUrl(path, queryParams);
         Map<String, String> allHeaders = mergeHeaders(headers);
@@ -83,7 +93,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody());
+                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -117,7 +127,7 @@ public abstract class AbstractRestProxy {
                 }
             } else {
                 try {
-                    R result = handler.deserialize(response.getBody());
+                    R result = handler.deserialize(response);
                     if (currentFullResponse != null) {
                         ((FullResponseCallback) currentFullResponse)
                                 .onSuccess(result, response);
@@ -137,10 +147,17 @@ public abstract class AbstractRestProxy {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected <R> RestPromise<R> doSendWithPromise(String httpMethod, String path,
             Map<String, String> headers, Map<String, String> queryParams,
             String body, ResponseHandler<R> handler) {
+        return doSendWithPromise(httpMethod, path, headers, queryParams, body, null, handler);
+    }
+
+    /** @param rawBody as in {@link #doSend(String, String, Map, Map, String, Object, ResponseHandler)} */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    protected <R> RestPromise<R> doSendWithPromise(String httpMethod, String path,
+            Map<String, String> headers, Map<String, String> queryParams,
+            String body, Object rawBody, ResponseHandler<R> handler) {
 
         RestPromise<R> promise = new RestPromise<>();
         String url = buildUrl(path, queryParams);
@@ -161,7 +178,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody());
+                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -187,7 +204,7 @@ public abstract class AbstractRestProxy {
                 ((RestPromise) promise).resolve(null);
             } else {
                 try {
-                    R result = handler.deserialize(response.getBody());
+                    R result = handler.deserialize(response);
                     promise.resolve(result);
                 } catch (Throwable t) {
                     promise.reject(t);
@@ -307,7 +324,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), null, multipart);
+                reqCtx.getHeaders(), null, multipart, handler.responseType());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override

@@ -49,6 +49,7 @@ public class EmbeddedTestServer {
         server.createContext("/api/retry", this::handleRetry);
         server.createContext("/api/form", this::handleForm);
         server.createContext("/api/defaults", this::handleDefaults);
+        server.createContext("/api/download", this::handleDownload);
         server.createContext("/api", this::handleApiRoot);
 
         server.start();
@@ -320,6 +321,34 @@ public class EmbeddedTestServer {
     private void respond(HttpExchange exchange, int status, String body) throws IOException {
         byte[] bytes = body.getBytes("UTF-8");
         exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+        if (bytes.length > 0) {
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        }
+        exchange.close();
+    }
+
+    /** Every byte value, so that a test sees that no byte was read as text. */
+    public static byte[] downloadContent() {
+        byte[] bytes = new byte[256];
+        for (int i = 0; i < bytes.length; i++) {
+            bytes[i] = (byte) i;
+        }
+        return bytes;
+    }
+
+    private void handleDownload(HttpExchange exchange) throws IOException {
+        String name = exchange.getRequestURI().getPath().substring("/api/download/".length());
+        if (name.equals("missing.bin")) {
+            respond(exchange, 404, "no such file: " + name);
+            return;
+        }
+        byte[] bytes = name.equals("empty.bin") ? new byte[0] : downloadContent();
+        exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+        exchange.getResponseHeaders().set("Content-Disposition",
+                "attachment; filename=\"" + name + "\"");
+        exchange.sendResponseHeaders(200, bytes.length == 0 ? -1 : bytes.length);
         if (bytes.length > 0) {
             try (OutputStream os = exchange.getResponseBody()) {
                 os.write(bytes);

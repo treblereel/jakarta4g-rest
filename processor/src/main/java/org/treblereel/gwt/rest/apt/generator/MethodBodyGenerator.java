@@ -26,6 +26,9 @@ import jakarta.ws.rs.core.MediaType;
 
 public class MethodBodyGenerator {
 
+    /** The content type of a {@code byte[]} body when the method declares none. */
+    private static final String OCTET_STREAM = "application/octet-stream";
+
     private final MapperRefResolver mapperResolver = new MapperRefResolver();
 
     public String generate(RestMethodDefinition method, String basePath) {
@@ -43,6 +46,10 @@ public class MethodBodyGenerator {
         sb.append("java.util.Map<String, String> _headerParams = new java.util.LinkedHashMap<>();\n");
         sb.append("java.util.Map<String, String> _formParams = new java.util.LinkedHashMap<>();\n");
         sb.append("String _body = null;\n");
+        boolean hasRawBody = hasRawBody(method);
+        if (hasRawBody) {
+            sb.append("Object _rawBody = null;\n");
+        }
 
         for (RestParamDefinition param : method.getParams()) {
             generateParamBinding(sb, param);
@@ -60,6 +67,9 @@ public class MethodBodyGenerator {
         } else if (hasFormParams) {
             sb.append("_headerParams.put(\"Content-Type\", \"")
                     .append(MediaType.APPLICATION_FORM_URLENCODED).append("\");\n");
+        } else if (hasRawBody) {
+            sb.append("_headerParams.put(\"Content-Type\", \"")
+                    .append(OCTET_STREAM).append("\");\n");
         }
 
         if (method.getProduces() != null) {
@@ -71,7 +81,8 @@ public class MethodBodyGenerator {
                 .append(fullPath).append("\", _pathParams);\n");
 
         sb.append("doSend(\"").append(method.getHttpMethod())
-                .append("\", _url, _headerParams, _queryParams, _body, ");
+                .append("\", _url, _headerParams, _queryParams, _body, ")
+                .append(hasRawBody ? "_rawBody, " : "");
 
         generateResponseHandler(sb, method);
 
@@ -234,7 +245,10 @@ public class MethodBodyGenerator {
 
     private void generateBodySerialization(StringBuilder sb, RestParamDefinition param) {
         String varName = param.getParameterName();
-        if (mapperResolver.isString(param.getType())) {
+        if (mapperResolver.isByteArray(param.getType())) {
+            // Sent as it is: the transport turns the bytes into the request body.
+            sb.append("_rawBody = ").append(varName).append(";\n");
+        } else if (mapperResolver.isString(param.getType())) {
             sb.append("_body = ").append(varName).append(";\n");
         } else if (mapperResolver.needsMapper(param.getType())) {
             String mapperRef = mapperResolver.resolveMapperRef(param.getType());
@@ -249,6 +263,13 @@ public class MethodBodyGenerator {
         }
     }
 
+    /** Whether the method sends a {@code byte[]} as its body, such as the content of a file. */
+    private boolean hasRawBody(RestMethodDefinition method) {
+        return method.getParams().stream()
+                .anyMatch(p -> p.getParamType() == ParamType.BODY
+                        && mapperResolver.isByteArray(p.getType()));
+    }
+
     private void generateResponseHandler(StringBuilder sb, RestMethodDefinition method) {
         TypeMirror effectiveReturn = method.getEffectiveReturnType();
         if (method.isVoidReturn()) {
@@ -256,6 +277,8 @@ public class MethodBodyGenerator {
             sb.append("  @Override public Void deserialize(String body) { return null; }\n");
             sb.append("  @Override public boolean isVoid() { return true; }\n");
             sb.append("}");
+        } else if (mapperResolver.isBinary(effectiveReturn)) {
+            generateBinaryResponseHandler(sb, effectiveReturn);
         } else if (mapperResolver.isString(effectiveReturn)) {
             sb.append("new org.treblereel.gwt.rest.client.proxy.ResponseHandler<String>() {\n");
             sb.append("  @Override public String deserialize(String body) { return body; }\n");
@@ -295,6 +318,41 @@ public class MethodBodyGenerator {
             sb.append("  @Override public boolean isVoid() { return false; }\n");
             sb.append("}");
         }
+    }
+
+    /**
+     * A handler for a downloaded file: the transport reads the body as bytes, or as a
+     * {@code Blob}, and the handler returns it without reading it as text.
+     */
+    private void generateBinaryResponseHandler(StringBuilder sb, TypeMirror returnType) {
+        String type = returnType.toString();
+        String responseType;
+        String result;
+        if (mapperResolver.isBlob(returnType)) {
+            responseType = "BLOB";
+            result = "(elemental2.dom.Blob) response.getRawBody()";
+        } else if (mapperResolver.isByteBuffer(returnType)) {
+            responseType = "BINARY";
+            result = "org.treblereel.gwt.rest.client.proxy.BinaryBodies.toByteBuffer(response)";
+        } else {
+            responseType = "BINARY";
+            result = "org.treblereel.gwt.rest.client.proxy.BinaryBodies.toBytes(response)";
+        }
+        sb.append("new org.treblereel.gwt.rest.client.proxy.ResponseHandler<")
+                .append(type).append(">() {\n");
+        sb.append("  @Override public ").append(type)
+                .append(" deserialize(String body) { return null; }\n");
+        sb.append("  @Override public ").append(type)
+                .append(" deserialize(org.treblereel.gwt.rest.client.RestResponse response) {\n");
+        sb.append("    return ").append(result).append(";\n");
+        sb.append("  }\n");
+        sb.append("  @Override public org.treblereel.gwt.rest.client.transport.ResponseType")
+                .append(" responseType() {\n");
+        sb.append("    return org.treblereel.gwt.rest.client.transport.ResponseType.")
+                .append(responseType).append(";\n");
+        sb.append("  }\n");
+        sb.append("  @Override public boolean isVoid() { return false; }\n");
+        sb.append("}");
     }
 
     private void generatePrimitiveResponseHandler(StringBuilder sb, TypeMirror returnType) {
@@ -366,6 +424,10 @@ public class MethodBodyGenerator {
         sb.append("java.util.Map<String, String> _headerParams = new java.util.LinkedHashMap<>();\n");
         sb.append("java.util.Map<String, String> _formParams = new java.util.LinkedHashMap<>();\n");
         sb.append("String _body = null;\n");
+        boolean hasRawBody = hasRawBody(method);
+        if (hasRawBody) {
+            sb.append("Object _rawBody = null;\n");
+        }
 
         for (RestParamDefinition param : method.getParams()) {
             generateParamBinding(sb, param);
@@ -383,6 +445,9 @@ public class MethodBodyGenerator {
         } else if (hasFormParams) {
             sb.append("_headerParams.put(\"Content-Type\", \"")
                     .append(MediaType.APPLICATION_FORM_URLENCODED).append("\");\n");
+        } else if (hasRawBody) {
+            sb.append("_headerParams.put(\"Content-Type\", \"")
+                    .append(OCTET_STREAM).append("\");\n");
         }
 
         if (method.getProduces() != null) {
@@ -394,7 +459,8 @@ public class MethodBodyGenerator {
                 .append(fullPath).append("\", _pathParams);\n");
 
         sb.append("return doSendWithPromise(\"").append(method.getHttpMethod())
-                .append("\", _url, _headerParams, _queryParams, _body, ");
+                .append("\", _url, _headerParams, _queryParams, _body, ")
+                .append(hasRawBody ? "_rawBody, " : "");
         generateResponseHandler(sb, method);
         sb.append(");\n");
 
