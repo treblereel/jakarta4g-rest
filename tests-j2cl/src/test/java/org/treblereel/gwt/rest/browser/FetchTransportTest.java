@@ -16,13 +16,18 @@
 package org.treblereel.gwt.rest.browser;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.ByteBuffer;
 
 import com.google.j2cl.junit.apt.J2clTestInput;
 import elemental2.core.Int8Array;
+import elemental2.core.JsDate;
 import elemental2.dom.Blob;
+import elemental2.dom.DomGlobal;
+import elemental2.dom.FormData;
+import jsinterop.base.Js;
 import elemental2.promise.Promise;
 import org.junit.After;
 import org.junit.Before;
@@ -31,6 +36,8 @@ import org.treblereel.gwt.rest.client.FullResponseCallback;
 import org.treblereel.gwt.rest.client.ResponseCallback;
 import org.treblereel.gwt.rest.client.RestConfig;
 import org.treblereel.gwt.rest.client.RestException;
+import org.treblereel.gwt.rest.client.RestTimeoutException;
+import org.treblereel.gwt.rest.client.RetryPolicy;
 import org.treblereel.gwt.rest.client.transport.FetchTransport;
 
 /** The generated client and the fetch transport, compiled by J2CL and run in a browser. */
@@ -182,5 +189,91 @@ public class FetchTransportTest {
                 assertEquals(content[i], sent.getAt(i).byteValue());
             }
         }, () -> proxy.upload(content));
+    }
+
+    private static FileService_RestCaller proxy(RestConfig.Builder builder) {
+        return new FileService_RestCaller(builder
+                .baseUrl("http://localhost")
+                .transport(new FetchTransport())
+                .build());
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testTimeoutAbortsTheRequest() {
+        FakeFetch.hang();
+        FileService_RestCaller slow = proxy(RestConfig.builder().timeoutMs(100));
+        return new Promise<>((resolve, reject) -> {
+            slow.onError((response, error) -> {
+                try {
+                    assertTrue(String.valueOf(error), error instanceof RestTimeoutException);
+                    assertEquals(100, ((RestTimeoutException) error).getTimeoutMs());
+                    assertTrue(FakeFetch.lastInit().getSignal().aborted);
+                    resolve.onInvoke((Object) null);
+                } catch (Throwable t) {
+                    reject.onInvoke(t);
+                }
+            });
+            slow.call((ResponseCallback<String>) text ->
+                    reject.onInvoke("a request with no answer must not succeed")).text("a.bin");
+        });
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testRetryWaitsForItsDelay() {
+        FakeFetch.respond(503, "busy");
+        FakeFetch.thenRespond(200, "ready");
+        FileService_RestCaller retrying = proxy(RestConfig.builder()
+                .retryPolicy(RetryPolicy.builder().maxRetries(1).delayMs(300).build()));
+        double start = JsDate.now();
+        return new Promise<>((resolve, reject) -> {
+            retrying.onError((response, error) -> reject.onInvoke(error));
+            retrying.call((ResponseCallback<String>) text -> {
+                try {
+                    assertEquals("ready", text);
+                    assertEquals(2, FakeFetch.calls());
+                    double waited = JsDate.now() - start;
+                    assertTrue("waited " + waited + " ms", waited >= 250);
+                    resolve.onInvoke((Object) null);
+                } catch (Throwable t) {
+                    reject.onInvoke(t);
+                }
+            }).text("a.bin");
+        });
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testExceptionOfTheCallbackIsNotRetried() {
+        FakeFetch.respond(200, "ready");
+        FileService_RestCaller retrying = proxy(RestConfig.builder()
+                .retryPolicy(RetryPolicy.builder().maxRetries(3).delayMs(0).build()));
+        boolean[] errorCalled = {false};
+        retrying.onError((response, error) -> errorCalled[0] = true);
+        retrying.call((ResponseCallback<String>) text -> {
+            throw new IllegalStateException("the caller's bug");
+        }).text("a.bin");
+        return new Promise<>((resolve, reject) -> DomGlobal.setTimeout(ignored -> {
+            try {
+                assertEquals(1, FakeFetch.calls());
+                assertFalse(errorCalled[0]);
+                resolve.onInvoke((Object) null);
+            } catch (Throwable t) {
+                reject.onInvoke(t);
+            }
+        }, 300));
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testMultipartBytesAreAFile() {
+        FakeFetch.respond(200, "stored");
+        byte[] raw = {1, 2, (byte) 0xFF};
+        return expect((String reply) -> {
+            Object body = FakeFetch.lastInit().getBody();
+            assertTrue(body instanceof FormData);
+            FormData form = (FormData) body;
+            assertEquals("holiday", Js.<String>uncheckedCast(form.get("title")));
+            Object file = form.get("raw");
+            assertTrue(file instanceof Blob);
+            assertEquals(3, (int) ((Blob) file).size);
+        }, () -> proxy.form("holiday", raw));
     }
 }

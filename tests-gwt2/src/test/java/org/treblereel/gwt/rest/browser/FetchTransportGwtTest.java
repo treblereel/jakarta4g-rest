@@ -20,11 +20,16 @@ import java.nio.ByteBuffer;
 import com.google.gwt.junit.client.GWTTestCase;
 import com.google.gwt.user.client.Timer;
 import elemental2.core.Int8Array;
+import elemental2.core.JsDate;
 import elemental2.dom.Blob;
+import elemental2.dom.FormData;
+import jsinterop.base.Js;
 import org.treblereel.gwt.rest.client.FullResponseCallback;
 import org.treblereel.gwt.rest.client.ResponseCallback;
 import org.treblereel.gwt.rest.client.RestConfig;
 import org.treblereel.gwt.rest.client.RestException;
+import org.treblereel.gwt.rest.client.RestTimeoutException;
+import org.treblereel.gwt.rest.client.RetryPolicy;
 import org.treblereel.gwt.rest.client.transport.FetchTransport;
 
 /** The generated client and the fetch transport, compiled by GWT2 and run in a browser. */
@@ -157,5 +162,76 @@ public class FetchTransportGwtTest extends GWTTestCase {
                 assertEquals(content[i], sent.getAt(i).byteValue());
             }
         })).upload(content);
+    }
+
+    private static FileService_RestCaller proxy(RestConfig.Builder builder) {
+        return new FileService_RestCaller(builder
+                .baseUrl("http://localhost")
+                .transport(new FetchTransport())
+                .build());
+    }
+
+    public void testTimeoutAbortsTheRequest() {
+        FakeFetch.hang();
+        FileService_RestCaller slow = proxy(RestConfig.builder().timeoutMs(100));
+        delayTestFinish(TIMEOUT);
+        slow.onError((response, error) -> later(() -> {
+            assertTrue(String.valueOf(error), error instanceof RestTimeoutException);
+            assertEquals(100, ((RestTimeoutException) error).getTimeoutMs());
+            assertTrue(FakeFetch.lastInit().getSignal().aborted);
+        }));
+        slow.call((ResponseCallback<String>) text ->
+                later(() -> fail("a request with no answer must not succeed"))).text("a.bin");
+    }
+
+    public void testRetryWaitsForItsDelay() {
+        FakeFetch.respond(503, "busy");
+        FakeFetch.thenRespond(200, "ready");
+        FileService_RestCaller retrying = proxy(RestConfig.builder()
+                .retryPolicy(RetryPolicy.builder().maxRetries(1).delayMs(300).build()));
+        double start = JsDate.now();
+        delayTestFinish(TIMEOUT);
+        retrying.onError((response, error) -> later(() -> fail("unexpected error: " + error)));
+        retrying.call((ResponseCallback<String>) text -> later(() -> {
+            assertEquals("ready", text);
+            assertEquals(2, FakeFetch.calls());
+            double waited = JsDate.now() - start;
+            assertTrue("waited " + waited + " ms", waited >= 250);
+        })).text("a.bin");
+    }
+
+    public void testExceptionOfTheCallbackIsNotRetried() {
+        FakeFetch.respond(200, "ready");
+        FileService_RestCaller retrying = proxy(RestConfig.builder()
+                .retryPolicy(RetryPolicy.builder().maxRetries(3).delayMs(0).build()));
+        boolean[] errorCalled = {false};
+        delayTestFinish(TIMEOUT);
+        retrying.onError((response, error) -> errorCalled[0] = true);
+        retrying.call((ResponseCallback<String>) text -> {
+            throw new IllegalStateException("the caller's bug");
+        }).text("a.bin");
+        new Timer() {
+            @Override
+            public void run() {
+                assertEquals(1, FakeFetch.calls());
+                assertFalse(errorCalled[0]);
+                finishTest();
+            }
+        }.schedule(300);
+    }
+
+    public void testMultipartBytesAreAFile() {
+        FakeFetch.respond(200, "stored");
+        byte[] raw = {1, 2, (byte) 0xFF};
+        delayTestFinish(TIMEOUT);
+        proxy.call((ResponseCallback<String>) reply -> later(() -> {
+            Object body = FakeFetch.lastInit().getBody();
+            assertTrue(body instanceof FormData);
+            FormData form = (FormData) body;
+            assertEquals("holiday", Js.<String>uncheckedCast(form.get("title")));
+            Object file = form.get("raw");
+            assertTrue(file instanceof Blob);
+            assertEquals(3, (int) ((Blob) file).size);
+        })).form("holiday", raw);
     }
 }

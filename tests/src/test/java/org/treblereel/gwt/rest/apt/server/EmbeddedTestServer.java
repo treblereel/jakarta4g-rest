@@ -50,6 +50,7 @@ public class EmbeddedTestServer {
         server.createContext("/api/form", this::handleForm);
         server.createContext("/api/defaults", this::handleDefaults);
         server.createContext("/api/download", this::handleDownload);
+        server.createContext("/api/slow", this::handleSlow);
         server.createContext("/api", this::handleApiRoot);
 
         server.start();
@@ -355,6 +356,16 @@ public class EmbeddedTestServer {
             }
         }
         exchange.close();
+    }
+
+    /** Answers after a second, for a client that gives up before. */
+    private void handleSlow(HttpExchange exchange) throws IOException {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        respond(exchange, 200, "late");
     }
 
     private void respondJson(HttpExchange exchange, int status, String body) throws IOException {

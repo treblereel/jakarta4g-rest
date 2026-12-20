@@ -16,6 +16,8 @@
 
 package org.treblereel.gwt.rest.apt;
 
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -124,5 +126,26 @@ public class MultipartTest {
 
         assertEquals("application/json",
                 transport.getLastRequest().getHeaders().get("Accept"));
+    }
+
+    @Test
+    public void testFilesAreSentAsFiles() {
+        transport.setResponse(200, "ok");
+        byte[] raw = {1, 2, (byte) 0xFF};
+
+        caller.call(r -> { }).uploadFiles("holiday", null, null, raw);
+
+        org.treblereel.gwt.rest.client.proxy.MultipartBody body =
+                (org.treblereel.gwt.rest.client.proxy.MultipartBody)
+                        transport.getLastRequest().getRawBody();
+        java.util.List<org.treblereel.gwt.rest.client.proxy.MultipartBody.Part> parts =
+                body.getParts();
+        assertEquals(4, parts.size());
+        assertEquals("title", parts.get(0).getName());
+        assertFalse(parts.get(0).isFile());
+        for (int i = 1; i < 4; i++) {
+            assertTrue(parts.get(i).getName(), parts.get(i).isFile());
+        }
+        assertSame(raw, parts.get(3).getValue());
     }
 }

@@ -49,4 +49,10 @@ public interface FileService {
 
     @POST
     String upload(byte[] content);
+
+    @POST
+    @Path("/form")
+    @jakarta.ws.rs.Consumes("multipart/form-data")
+    String form(@jakarta.ws.rs.FormParam("title") String title,
+            @jakarta.ws.rs.FormParam("raw") byte[] raw);
 }

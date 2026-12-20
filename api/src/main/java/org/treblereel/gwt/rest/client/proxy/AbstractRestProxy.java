@@ -93,7 +93,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType());
+                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -126,18 +127,20 @@ public abstract class AbstractRestProxy {
                     currentSuccess.onSuccess(null);
                 }
             } else {
+                R result;
                 try {
-                    R result = handler.deserialize(response);
-                    if (currentFullResponse != null) {
-                        ((FullResponseCallback) currentFullResponse)
-                                .onSuccess(result, response);
-                    } else if (currentSuccess != null) {
-                        ((ResponseCallback) currentSuccess).onSuccess(result);
-                    }
+                    result = handler.deserialize(response);
                 } catch (Throwable t) {
                     if (currentError != null) {
                         currentError.onError(response, t);
                     }
+                    return;
+                }
+                // Outside the try: what the caller's own callback throws is not a bad response.
+                if (currentFullResponse != null) {
+                    ((FullResponseCallback) currentFullResponse).onSuccess(result, response);
+                } else if (currentSuccess != null) {
+                    ((ResponseCallback) currentSuccess).onSuccess(result);
                 }
             }
         } else {
@@ -178,7 +181,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType());
+                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -203,12 +207,15 @@ public abstract class AbstractRestProxy {
             if (handler.isVoid()) {
                 ((RestPromise) promise).resolve(null);
             } else {
+                R result;
                 try {
-                    R result = handler.deserialize(response);
-                    promise.resolve(result);
+                    result = handler.deserialize(response);
                 } catch (Throwable t) {
                     promise.reject(t);
+                    return;
                 }
+                // Outside the try: what the caller's then() throws does not reject the promise.
+                promise.resolve(result);
             }
         } else {
             promise.reject(createException(response));
@@ -256,7 +263,8 @@ public abstract class AbstractRestProxy {
     private void retryLater(RestRequest request, ClientRequestContext reqCtx,
             TransportCallback resultCallback, int attempt) {
         int delay = config.getRetryPolicy().getDelayForAttempt(attempt);
-        Scheduler scheduler = config.getScheduler();
+        Scheduler scheduler = config.getScheduler() != null
+                ? config.getScheduler() : config.getTransport().getScheduler();
         Runnable retry = () -> {
             refreshBearerToken(reqCtx);
             sendWithRetry(request, reqCtx, resultCallback, attempt + 1);
@@ -324,7 +332,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), null, multipart, handler.responseType());
+                reqCtx.getHeaders(), null, multipart, handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override

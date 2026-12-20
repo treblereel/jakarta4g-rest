@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.treblereel.gwt.rest.client.RestResponse;
+import org.treblereel.gwt.rest.client.RestTimeoutException;
 import org.treblereel.gwt.rest.client.transport.ResponseType;
 import org.treblereel.gwt.rest.client.transport.RestRequest;
 import org.treblereel.gwt.rest.client.transport.RestTransport;
@@ -54,6 +55,8 @@ public class JdkTransport implements RestTransport {
             URL url = new URL(request.getUrl());
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod(request.getMethod());
+            conn.setConnectTimeout(request.getTimeoutMs());
+            conn.setReadTimeout(request.getTimeoutMs());
 
             for (Map.Entry<String, String> header : request.getHeaders().entrySet()) {
                 conn.setRequestProperty(header.getKey(), header.getValue());
@@ -93,6 +96,8 @@ public class JdkTransport implements RestTransport {
             conn.disconnect();
             callback.onSuccess(new RestResponse(status, statusText, body, responseHeaders,
                     binary ? ByteBuffer.wrap(bytes) : null));
+        } catch (java.net.SocketTimeoutException e) {
+            callback.onError(new RestTimeoutException(request.getTimeoutMs()));
         } catch (IOException e) {
             callback.onError(e);
         }

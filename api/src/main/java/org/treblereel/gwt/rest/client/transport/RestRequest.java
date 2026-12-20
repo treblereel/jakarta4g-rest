@@ -27,6 +27,7 @@ public class RestRequest {
     private final String body;
     private final Object rawBody;
     private final ResponseType responseType;
+    private final int timeoutMs;
 
     public RestRequest(String url, String method, Map<String, String> headers, String body) {
         this(url, method, headers, body, null);
@@ -40,6 +41,13 @@ public class RestRequest {
     /** @param responseType how the transport reads the body of a successful response */
     public RestRequest(String url, String method, Map<String, String> headers,
             String body, Object rawBody, ResponseType responseType) {
+        this(url, method, headers, body, rawBody, responseType, 0);
+    }
+
+    /** @param timeoutMs how long to wait for the answer before giving up; 0 to wait for ever */
+    public RestRequest(String url, String method, Map<String, String> headers,
+            String body, Object rawBody, ResponseType responseType, int timeoutMs) {
+        this.timeoutMs = Math.max(0, timeoutMs);
         this.responseType = responseType != null ? responseType : ResponseType.TEXT;
         this.url = url;
         this.method = method;
@@ -70,6 +78,11 @@ public class RestRequest {
 
     public ResponseType getResponseType() {
         return responseType;
+    }
+
+    /** How long to wait for the answer before giving up, in milliseconds; 0 for no limit. */
+    public int getTimeoutMs() {
+        return timeoutMs;
     }
 
     public boolean hasRawBody() {

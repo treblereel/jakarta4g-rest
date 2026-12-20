@@ -36,9 +36,26 @@ public final class FakeFetch {
         Promise<Response> fetch(Object input, RequestInit init);
     }
 
+    /** One answer of the fake: a response, or no answer at all. */
+    private static final class Answer {
+        final int status;
+        final Object body;
+        final String[] headers;
+        final boolean hang;
+
+        Answer(int status, Object body, String[] headers, boolean hang) {
+            this.status = status;
+            this.body = body;
+            this.headers = headers;
+            this.hang = hang;
+        }
+    }
+
     private static Object original;
     private static String lastUrl;
     private static RequestInit lastInit;
+    private static int calls;
+    private static final java.util.List<Answer> answers = new java.util.ArrayList<>();
 
     private FakeFetch() {
     }
@@ -59,21 +76,59 @@ public final class FakeFetch {
      * @param headers names and values, in turn
      */
     public static void respond(int status, Object body, String... headers) {
+        install();
+        answers.clear();
+        answers.add(new Answer(status, body, headers, false));
+    }
+
+    /** Answers the next request with this response as well, after those already given. */
+    public static void thenRespond(int status, Object body, String... headers) {
+        answers.add(new Answer(status, body, headers, false));
+    }
+
+    /**
+     * Never answers, as a server that is too slow: like the browser's fetch, the request fails
+     * only when its signal aborts it.
+     */
+    public static void hang() {
+        install();
+        answers.clear();
+        answers.add(new Answer(0, null, new String[0], true));
+    }
+
+    /** How many requests were made since the fake was set up. */
+    public static int calls() {
+        return calls;
+    }
+
+    private static void install() {
         JsPropertyMap<Object> global = Js.asPropertyMap(Js.global());
         if (original == null) {
             original = global.get("fetch");
         }
+        calls = 0;
         Fetch fake = (input, init) -> {
             lastUrl = String.valueOf(input);
             lastInit = init;
+            Answer answer = answers.get(Math.min(calls, answers.size() - 1));
+            calls++;
+            if (answer.hang) {
+                return new Promise<>((resolve, reject) -> {
+                    if (init != null && init.getSignal() != null) {
+                        init.getSignal().addEventListener("abort",
+                                event -> reject.onInvoke("AbortError"));
+                    }
+                });
+            }
             ResponseInit responseInit = ResponseInit.create();
-            responseInit.setStatus(status);
+            responseInit.setStatus(answer.status);
             Headers responseHeaders = new Headers();
-            for (int i = 0; i + 1 < headers.length; i += 2) {
-                responseHeaders.append(headers[i], headers[i + 1]);
+            for (int i = 0; i + 1 < answer.headers.length; i += 2) {
+                responseHeaders.append(answer.headers[i], answer.headers[i + 1]);
             }
             responseInit.setHeaders(Js.<ResponseInit.GetHeadersUnionType>uncheckedCast(responseHeaders));
-            return Promise.resolve(new Response(Js.<Response.ConstructorBodyUnionType>uncheckedCast(body), responseInit));
+            return Promise.resolve(new Response(
+                    Js.<Response.ConstructorBodyUnionType>uncheckedCast(answer.body), responseInit));
         };
         global.set("fetch", fake);
     }
@@ -85,6 +140,8 @@ public final class FakeFetch {
         }
         lastUrl = null;
         lastInit = null;
+        answers.clear();
+        calls = 0;
     }
 
     public static String lastUrl() {

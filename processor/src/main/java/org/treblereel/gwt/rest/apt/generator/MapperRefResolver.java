@@ -76,6 +76,13 @@ public class MapperRefResolver {
         return type.toString().equals("elemental2.dom.Blob");
     }
 
+    /** A part of a multipart body that is a file: a browser Blob or File, or bytes. */
+    public boolean isFilePart(TypeMirror type) {
+        String name = type.toString();
+        return isByteArray(type) || name.equals("elemental2.dom.Blob")
+                || name.equals("elemental2.dom.File");
+    }
+
     /** A type whose value is the body as bytes, not as text: such as a downloaded file. */
     public boolean isBinary(TypeMirror type) {
         return isByteArray(type) || isByteBuffer(type) || isBlob(type);

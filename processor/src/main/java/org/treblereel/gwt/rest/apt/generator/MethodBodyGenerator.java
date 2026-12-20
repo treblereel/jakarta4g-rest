@@ -114,9 +114,15 @@ public class MethodBodyGenerator {
                     generateHeaderParamBinding(sb, param);
                     break;
                 case FORM:
-                    sb.append("_multipart.addField(\"").append(param.getName())
-                            .append("\", String.valueOf(").append(param.getParameterName())
-                            .append("));\n");
+                    if (mapperResolver.isFilePart(param.getType())) {
+                        // A file goes as it is, not as the text of its toString().
+                        sb.append("_multipart.addFile(\"").append(param.getName())
+                                .append("\", ").append(param.getParameterName()).append(");\n");
+                    } else {
+                        sb.append("_multipart.addField(\"").append(param.getName())
+                                .append("\", String.valueOf(").append(param.getParameterName())
+                                .append("));\n");
+                    }
                     break;
                 case BODY:
                     sb.append("_multipart.addField(\"body\", String.valueOf(")
