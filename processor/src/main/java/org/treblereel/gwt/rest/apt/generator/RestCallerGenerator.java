@@ -225,7 +225,8 @@ public class RestCallerGenerator {
     }
 
     private void collectType(TypeMirror type, Set<String> pojoTypes) {
-        if (type == null || type.getKind() == TypeKind.VOID) {
+        if (type == null || type.getKind() == TypeKind.VOID
+                || type.toString().equals("java.lang.Void")) {
             return;
         }
         if (mapperRefResolver.isList(type)) {

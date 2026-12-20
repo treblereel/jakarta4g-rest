@@ -16,6 +16,7 @@
 
 package org.treblereel.gwt.rest.apt.generator;
 
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 
 import org.treblereel.gwt.rest.apt.definition.ParamType;
@@ -250,6 +251,12 @@ public class MethodBodyGenerator {
             sb.append("_rawBody = ").append(varName).append(";\n");
         } else if (mapperResolver.isString(param.getType())) {
             sb.append("_body = ").append(varName).append(";\n");
+        } else if (mapperResolver.isList(param.getType())) {
+            sb.append("if (").append(varName).append(" != null) {\n");
+            sb.append("  _body = new org.treblereel.gwt.rest.client.mapper.ListMapper<>(")
+                    .append(mapperResolver.resolveListElementMapperRef(param.getType()))
+                    .append(").toJSON(").append(varName).append(");\n");
+            sb.append("}\n");
         } else if (mapperResolver.needsMapper(param.getType())) {
             String mapperRef = mapperResolver.resolveMapperRef(param.getType());
             if (mapperRef != null) {
@@ -511,7 +518,7 @@ public class MethodBodyGenerator {
     }
 
     private void generateReturnStatement(StringBuilder sb, RestMethodDefinition method) {
-        if (method.isVoidReturn()) {
+        if (method.getReturnType().getKind() == TypeKind.VOID) {
             return;
         }
         String returnType = method.getReturnType().toString();

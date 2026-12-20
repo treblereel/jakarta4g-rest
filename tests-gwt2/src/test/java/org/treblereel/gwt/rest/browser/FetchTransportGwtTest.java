@@ -283,4 +283,50 @@ public class FetchTransportGwtTest extends GWTTestCase {
                 assertTrue(FakeFetch.lastInit().getBody() == (Object) blob)))
                 .upload(new byte[] {1});
     }
+
+    private UserService_RestCaller users() {
+        UserService_RestCaller caller = new UserService_RestCaller(RestConfig.builder()
+                .baseUrl("http://localhost")
+                .transport(new FetchTransport())
+                .build());
+        caller.onError((response, error) -> later(() -> fail("unexpected error: " + error)));
+        return caller;
+    }
+
+    public void testJsonObject() {
+        FakeFetch.respond(200, "{\"id\":7,\"name\":\"\u0410\u043d\u043d\u0430 \\\"\u20ac\\\"\",\"active\":true}",
+                "Content-Type", "application/json");
+        delayTestFinish(TIMEOUT);
+        users().call((ResponseCallback<User>) user -> later(() -> {
+            assertEquals(7, user.getId());
+            assertEquals("\u0410\u043d\u043d\u0430 \"\u20ac\"", user.getName());
+            assertTrue(user.isActive());
+            assertEquals("http://localhost/api/users/7", FakeFetch.lastUrl());
+        })).get(7);
+    }
+
+    public void testJsonList() {
+        FakeFetch.respond(200, "[{\"id\":1,\"name\":\"a, [b]\"},{\"id\":2,\"name\":\"c\"}]",
+                "Content-Type", "application/json");
+        delayTestFinish(TIMEOUT);
+        users().call((ResponseCallback<java.util.List<User>>) list -> later(() -> {
+            assertEquals(2, list.size());
+            assertEquals("a, [b]", list.get(0).getName());
+            assertEquals(2, list.get(1).getId());
+        })).list();
+    }
+
+    public void testJsonBody() {
+        FakeFetch.respond(200, "{\"id\":9,\"name\":\"new\"}", "Content-Type", "application/json");
+        delayTestFinish(TIMEOUT);
+        users().call((ResponseCallback<User>) created -> later(() -> {
+            assertEquals(9, created.getId());
+            jsinterop.base.JsPropertyMap<Object> sent = jsinterop.base.Js.cast(
+                    elemental2.core.Global.JSON.parse(FakeFetch.lastInit().getBody().asString()));
+            assertEquals("\u00e9t\u00e9 \"x\"", sent.get("name"));
+            assertEquals(Boolean.TRUE, sent.get("active"));
+            assertEquals("application/json",
+                    ((elemental2.dom.Headers) FakeFetch.lastInit().getHeaders()).get("Content-Type"));
+        })).create(new User(0, "\u00e9t\u00e9 \"x\"", true));
+    }
 }

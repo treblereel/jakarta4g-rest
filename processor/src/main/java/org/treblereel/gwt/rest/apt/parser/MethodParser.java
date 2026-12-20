@@ -84,6 +84,7 @@ public class MethodParser {
                 method.getSimpleName().toString(),
                 httpMethod, path, method.getReturnType(),
                 produces, consumes, subResource, isPromise, promiseInner);
+        definition.setElement(method);
 
         for (VariableElement param : method.getParameters()) {
             definition.addParam(paramParser.parse(param));

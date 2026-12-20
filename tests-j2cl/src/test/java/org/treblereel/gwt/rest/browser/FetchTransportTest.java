@@ -331,4 +331,68 @@ public class FetchTransportTest {
                 assertTrue(FakeFetch.lastInit().getBody() == (Object) blob),
                 () -> proxy.upload(new byte[] {1}));
     }
+
+    private static UserService_RestCaller users() {
+        return new UserService_RestCaller(RestConfig.builder()
+                .baseUrl("http://localhost")
+                .transport(new FetchTransport())
+                .build());
+    }
+
+    /** Settles when the call is answered, after the check of its result. */
+    private static <T> Promise<Object> expectFrom(UserService_RestCaller caller, Check<T> check,
+            Runnable call) {
+        return new Promise<>((resolve, reject) -> {
+            caller.onError((response, error) -> reject.onInvoke(error));
+            caller.call((ResponseCallback<T>) value -> {
+                try {
+                    check.check(value);
+                    resolve.onInvoke((Object) null);
+                } catch (Throwable t) {
+                    reject.onInvoke(t);
+                }
+            });
+            call.run();
+        });
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testJsonObject() {
+        FakeFetch.respond(200, "{\"id\":7,\"name\":\"\u0410\u043d\u043d\u0430 \\\"\u20ac\\\"\",\"active\":true}",
+                "Content-Type", "application/json");
+        UserService_RestCaller caller = users();
+        return expectFrom(caller, (User user) -> {
+            assertEquals(7, user.getId());
+            assertEquals("\u0410\u043d\u043d\u0430 \"\u20ac\"", user.getName());
+            assertTrue(user.isActive());
+            assertEquals("http://localhost/api/users/7", FakeFetch.lastUrl());
+        }, () -> caller.get(7));
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testJsonList() {
+        FakeFetch.respond(200, "[{\"id\":1,\"name\":\"a, [b]\"},{\"id\":2,\"name\":\"c\"}]",
+                "Content-Type", "application/json");
+        UserService_RestCaller caller = users();
+        return expectFrom(caller, (java.util.List<User> list) -> {
+            assertEquals(2, list.size());
+            assertEquals("a, [b]", list.get(0).getName());
+            assertEquals(2, list.get(1).getId());
+        }, caller::list);
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testJsonBody() {
+        FakeFetch.respond(200, "{\"id\":9,\"name\":\"new\"}", "Content-Type", "application/json");
+        UserService_RestCaller caller = users();
+        return expectFrom(caller, (User created) -> {
+            assertEquals(9, created.getId());
+            jsinterop.base.JsPropertyMap<Object> sent = jsinterop.base.Js.cast(
+                    elemental2.core.Global.JSON.parse(FakeFetch.lastInit().getBody().asString()));
+            assertEquals("\u00e9t\u00e9 \"x\"", sent.get("name"));
+            assertEquals(Boolean.TRUE, sent.get("active"));
+            assertEquals("application/json",
+                    ((elemental2.dom.Headers) FakeFetch.lastInit().getHeaders()).get("Content-Type"));
+        }, () -> caller.create(new User(0, "\u00e9t\u00e9 \"x\"", true)));
+    }
 }

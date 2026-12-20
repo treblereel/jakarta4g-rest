@@ -35,6 +35,13 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- For the tests that compile an interface with the processor and read its errors. -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>processor</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
             <version>4.13.2</version>
