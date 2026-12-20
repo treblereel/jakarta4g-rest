@@ -15,9 +15,6 @@
  */
 package org.treblereel.gwt.rest.apt.service;
 
-import java.nio.ByteBuffer;
-
-import elemental2.dom.Blob;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -34,14 +31,6 @@ public interface DownloadService {
     @GET
     @Path("/{name}")
     byte[] bytes(@PathParam("name") String name);
-
-    @GET
-    @Path("/{name}")
-    ByteBuffer buffer(@PathParam("name") String name);
-
-    @GET
-    @Path("/{name}")
-    Blob blob(@PathParam("name") String name);
 
     /** The method of issue #1. */
     @GET

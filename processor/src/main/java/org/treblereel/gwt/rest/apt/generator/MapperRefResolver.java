@@ -66,26 +66,12 @@ public class MapperRefResolver {
                 && ((ArrayType) type).getComponentType().getKind() == TypeKind.BYTE;
     }
 
-    /** A {@link java.nio.ByteBuffer}: emulated by gwt-nio in J2CL and GWT2. */
-    public boolean isByteBuffer(TypeMirror type) {
-        return type.toString().equals("java.nio.ByteBuffer");
-    }
-
-    /** A browser {@code Blob}, which only a browser transport can produce. */
-    public boolean isBlob(TypeMirror type) {
-        return type.toString().equals("elemental2.dom.Blob");
-    }
-
-    /** A part of a multipart body that is a file: a browser Blob or File, or bytes. */
-    public boolean isFilePart(TypeMirror type) {
-        String name = type.toString();
-        return isByteArray(type) || name.equals("elemental2.dom.Blob")
-                || name.equals("elemental2.dom.File");
-    }
-
-    /** A type whose value is the body as bytes, not as text: such as a downloaded file. */
+    /**
+     * A type whose value is the body as bytes, not as text: such as a downloaded file. Only
+     * {@code byte[]}, so that the same interface works on a Jakarta REST server.
+     */
     public boolean isBinary(TypeMirror type) {
-        return isByteArray(type) || isByteBuffer(type) || isBlob(type);
+        return isByteArray(type);
     }
 
     public boolean isPrimitive(TypeMirror type) {

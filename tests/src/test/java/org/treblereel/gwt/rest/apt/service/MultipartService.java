@@ -50,7 +50,5 @@ public interface MultipartService {
     @Path("/files")
     @Consumes("multipart/form-data")
     String uploadFiles(@FormParam("title") String title,
-            @FormParam("picture") elemental2.dom.Blob picture,
-            @FormParam("scan") elemental2.dom.File scan,
             @FormParam("raw") byte[] raw);
 }

@@ -79,6 +79,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, body);
+        reqCtx.setRawBody(rawBody);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -93,7 +94,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType(),
+                reqCtx.getHeaders(), reqCtx.getBody(), reqCtx.getRawBody(), handler.responseType(),
                 config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
@@ -168,6 +169,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, body);
+        reqCtx.setRawBody(rawBody);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -181,7 +183,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody(), rawBody, handler.responseType(),
+                reqCtx.getHeaders(), reqCtx.getBody(), reqCtx.getRawBody(), handler.responseType(),
                 config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
@@ -318,6 +320,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, null);
+        reqCtx.setRawBody(multipart);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -332,7 +335,7 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), null, multipart, handler.responseType(),
+                reqCtx.getHeaders(), null, reqCtx.getRawBody(), handler.responseType(),
                 config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {

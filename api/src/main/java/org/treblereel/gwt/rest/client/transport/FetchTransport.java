@@ -21,6 +21,7 @@ import java.util.Map;
 
 import elemental2.core.JsArray;
 import elemental2.core.JsIIterableResult;
+import elemental2.core.ArrayBuffer;
 import elemental2.core.Int8Array;
 import elemental2.core.JsIteratorIterable;
 import elemental2.dom.AbortController;
@@ -32,7 +33,6 @@ import elemental2.dom.RequestInit;
 import elemental2.dom.Response;
 
 import jsinterop.base.Js;
-import org.gwtproject.nio.TypedArrayHelper;
 import org.treblereel.gwt.rest.client.RestResponse;
 import org.treblereel.gwt.rest.client.RestTimeoutException;
 import org.treblereel.gwt.rest.client.Scheduler;
@@ -137,16 +137,10 @@ public class FetchTransport implements RestTransport {
                         response.status, response.statusText, body, headers));
                 return null;
             }, error -> fail(callback, error));
-        } else if (type == ResponseType.BINARY) {
+        } else {
             response.arrayBuffer().then(buffer -> {
                 callback.onSuccess(new RestResponse(response.status, response.statusText,
-                        null, headers, TypedArrayHelper.wrap(buffer)));
-                return null;
-            }, error -> fail(callback, error));
-        } else {
-            response.blob().then(blob -> {
-                callback.onSuccess(new RestResponse(
-                        response.status, response.statusText, null, headers, blob));
+                        null, headers, toBytes(buffer)));
                 return null;
             }, error -> fail(callback, error));
         }
@@ -161,6 +155,19 @@ public class FetchTransport implements RestTransport {
     /** A J2CL or GWT2 byte[] is a JavaScript array of numbers: fetch needs a typed array. */
     private static Int8Array toTypedArray(byte[] bytes) {
         return new Int8Array(Js.<JsArray<Double>>uncheckedCast(bytes));
+    }
+
+    /**
+     * A real Java array, which {@code instanceof byte[]} recognises: in J2CL and GWT2 a
+     * {@code byte[]} is a JavaScript array of numbers, not a typed array.
+     */
+    private static byte[] toBytes(ArrayBuffer buffer) {
+        Int8Array view = new Int8Array(buffer);
+        byte[] bytes = new byte[view.length];
+        for (int i = 0; i < bytes.length; i++) {
+            bytes[i] = view.getAt(i).byteValue();
+        }
+        return bytes;
     }
 
     private static void setRawBody(RequestInit init, Object rawBody) {

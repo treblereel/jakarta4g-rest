@@ -23,13 +23,7 @@ public enum ResponseType {
 
     /**
      * As bytes: {@link org.treblereel.gwt.rest.client.RestResponse#getRawBody()} is a
-     * {@link java.nio.ByteBuffer}. Every transport supports it, on the JVM and in the browser.
+     * {@code byte[]}. Every transport supports it, on the JVM and in the browser.
      */
-    BINARY,
-
-    /**
-     * As a browser {@code Blob}: {@link org.treblereel.gwt.rest.client.RestResponse#getRawBody()}
-     * is an {@code elemental2.dom.Blob}. Only a browser transport supports it.
-     */
-    BLOB
+    BINARY
 }

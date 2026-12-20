@@ -133,19 +133,17 @@ public class MultipartTest {
         transport.setResponse(200, "ok");
         byte[] raw = {1, 2, (byte) 0xFF};
 
-        caller.call(r -> { }).uploadFiles("holiday", null, null, raw);
+        caller.call(r -> { }).uploadFiles("holiday", raw);
 
         org.treblereel.gwt.rest.client.proxy.MultipartBody body =
                 (org.treblereel.gwt.rest.client.proxy.MultipartBody)
                         transport.getLastRequest().getRawBody();
         java.util.List<org.treblereel.gwt.rest.client.proxy.MultipartBody.Part> parts =
                 body.getParts();
-        assertEquals(4, parts.size());
+        assertEquals(2, parts.size());
         assertEquals("title", parts.get(0).getName());
         assertFalse(parts.get(0).isFile());
-        for (int i = 1; i < 4; i++) {
-            assertTrue(parts.get(i).getName(), parts.get(i).isFile());
-        }
-        assertSame(raw, parts.get(3).getValue());
+        assertTrue(parts.get(1).isFile());
+        assertSame(raw, parts.get(1).getValue());
     }
 }

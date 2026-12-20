@@ -13,9 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.treblereel.gwt.rest.client.proxy;
 
-import java.nio.ByteBuffer;
+package org.treblereel.gwt.rest.client.proxy;
 
 import org.treblereel.gwt.rest.client.RestResponse;
 
@@ -25,23 +24,15 @@ public final class BinaryBodies {
     private BinaryBodies() {
     }
 
-    /** The body as a buffer, or an empty one if the response has none. */
-    public static ByteBuffer toByteBuffer(RestResponse response) {
+    /** The bytes of the body, or none if the response has no body. */
+    public static byte[] toBytes(RestResponse response) {
         Object raw = response.getRawBody();
         if (raw == null) {
-            return ByteBuffer.allocate(0);
+            return new byte[0];
         }
-        if (raw instanceof ByteBuffer) {
-            return (ByteBuffer) raw;
+        if (raw instanceof byte[]) {
+            return (byte[]) raw;
         }
         throw new IllegalStateException("The transport did not read the body as bytes");
-    }
-
-    /** A copy of the remaining bytes of the body; the buffer itself is not moved. */
-    public static byte[] toBytes(RestResponse response) {
-        ByteBuffer buffer = toByteBuffer(response).duplicate();
-        byte[] bytes = new byte[buffer.remaining()];
-        buffer.get(bytes);
-        return bytes;
     }
 }

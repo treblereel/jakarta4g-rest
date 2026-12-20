@@ -58,8 +58,7 @@ public class RestResponse {
     }
 
     /**
-     * The body when it was read as bytes or as a {@code Blob}: a {@link java.nio.ByteBuffer} or an
-     * {@code elemental2.dom.Blob}; null when it was read as text.
+     * The body as a {@code byte[]} when it was read as bytes; null when it was read as text.
      */
     public Object getRawBody() {
         return rawBody;

@@ -20,7 +20,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import java.nio.ByteBuffer;
 import java.util.Collections;
 
 import org.junit.Before;
@@ -62,17 +61,6 @@ public class DownloadTest {
         assertEquals("application/octet-stream",
                 transport.getLastRequest().getHeaders().get("Accept"));
         assertArrayEquals(FILE, result[0]);
-    }
-
-    @Test
-    public void testByteBuffer() {
-        transport.setBinaryResponse(200, FILE, Collections.emptyMap());
-        ByteBuffer[] result = new ByteBuffer[1];
-
-        proxy.call(r -> result[0] = (ByteBuffer) r).buffer("a.png");
-
-        assertEquals(FILE.length, result[0].remaining());
-        assertEquals((byte) 0x89, result[0].get(0));
     }
 
     @Test
@@ -136,17 +124,6 @@ public class DownloadTest {
         proxy.call(r -> result[0] = (byte[]) r).bytes("a.png");
 
         assertArrayEquals(FILE, result[0]);
-    }
-
-    @Test
-    public void testBlobIsAskedOfTheTransport() {
-        transport.setResponse(200, "");
-        Object[] result = {"unset"};
-
-        proxy.call(r -> result[0] = r).blob("a.png");
-
-        assertEquals(ResponseType.BLOB, transport.getLastRequest().getResponseType());
-        assertNull(result[0]);
     }
 
     @Test

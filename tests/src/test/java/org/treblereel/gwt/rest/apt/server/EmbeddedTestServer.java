@@ -51,6 +51,7 @@ public class EmbeddedTestServer {
         server.createContext("/api/defaults", this::handleDefaults);
         server.createContext("/api/download", this::handleDownload);
         server.createContext("/api/slow", this::handleSlow);
+        server.createContext("/api/echo-bytes", this::handleEchoBytes);
         server.createContext("/api", this::handleApiRoot);
 
         server.start();
@@ -356,6 +357,19 @@ public class EmbeddedTestServer {
             }
         }
         exchange.close();
+    }
+
+    /** Answers with the bytes it received, in hexadecimal, and the content type. */
+    private void handleEchoBytes(HttpExchange exchange) throws IOException {
+        byte[] bytes;
+        try (InputStream is = exchange.getRequestBody()) {
+            bytes = is.readAllBytes();
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : bytes) {
+            hex.append(String.format("%02x", b));
+        }
+        respond(exchange, 200, exchange.getRequestHeaders().getFirst("Content-Type") + " " + hex);
     }
 
     /** Answers after a second, for a client that gives up before. */

@@ -26,7 +26,6 @@ import java.net.URL;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,9 +41,9 @@ public class JdkTransport implements RestTransport {
 
     @Override
     public void send(RestRequest request, TransportCallback callback) {
-        if (request.getResponseType() == ResponseType.BLOB) {
+        if (request.hasRawBody() && !(request.getRawBody() instanceof byte[])) {
             callback.onError(new UnsupportedOperationException(
-                    "A Blob response needs a browser transport"));
+                    "A multipart body needs a browser transport"));
             return;
         }
         if ("PATCH".equalsIgnoreCase(request.getMethod())) {
@@ -95,7 +94,7 @@ public class JdkTransport implements RestTransport {
 
             conn.disconnect();
             callback.onSuccess(new RestResponse(status, statusText, body, responseHeaders,
-                    binary ? ByteBuffer.wrap(bytes) : null));
+                    binary ? bytes : null));
         } catch (java.net.SocketTimeoutException e) {
             callback.onError(new RestTimeoutException(request.getTimeoutMs()));
         } catch (IOException e) {

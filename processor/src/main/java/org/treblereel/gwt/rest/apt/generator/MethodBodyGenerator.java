@@ -114,7 +114,7 @@ public class MethodBodyGenerator {
                     generateHeaderParamBinding(sb, param);
                     break;
                 case FORM:
-                    if (mapperResolver.isFilePart(param.getType())) {
+                    if (mapperResolver.isBinary(param.getType())) {
                         // A file goes as it is, not as the text of its toString().
                         sb.append("_multipart.addFile(\"").append(param.getName())
                                 .append("\", ").append(param.getParameterName()).append(");\n");
@@ -245,7 +245,7 @@ public class MethodBodyGenerator {
 
     private void generateBodySerialization(StringBuilder sb, RestParamDefinition param) {
         String varName = param.getParameterName();
-        if (mapperResolver.isByteArray(param.getType())) {
+        if (mapperResolver.isBinary(param.getType())) {
             // Sent as it is: the transport turns the bytes into the request body.
             sb.append("_rawBody = ").append(varName).append(";\n");
         } else if (mapperResolver.isString(param.getType())) {
@@ -278,11 +278,13 @@ public class MethodBodyGenerator {
         }
     }
 
-    /** Whether the method sends a {@code byte[]} as its body, such as the content of a file. */
+    /**
+     * Whether the method sends binary content as its body, such as a file: a {@code byte[]}.
+     */
     private boolean hasRawBody(RestMethodDefinition method) {
         return method.getParams().stream()
                 .anyMatch(p -> p.getParamType() == ParamType.BODY
-                        && mapperResolver.isByteArray(p.getType()));
+                        && mapperResolver.isBinary(p.getType()));
     }
 
     private void generateResponseHandler(StringBuilder sb, RestMethodDefinition method) {
@@ -336,23 +338,13 @@ public class MethodBodyGenerator {
     }
 
     /**
-     * A handler for a downloaded file: the transport reads the body as bytes, or as a
-     * {@code Blob}, and the handler returns it without reading it as text.
+     * A handler for a downloaded file: the transport reads the body as bytes, and the handler
+     * returns them without reading them as text.
      */
     private void generateBinaryResponseHandler(StringBuilder sb, TypeMirror returnType) {
         String type = returnType.toString();
-        String responseType;
-        String result;
-        if (mapperResolver.isBlob(returnType)) {
-            responseType = "BLOB";
-            result = "(elemental2.dom.Blob) response.getRawBody()";
-        } else if (mapperResolver.isByteBuffer(returnType)) {
-            responseType = "BINARY";
-            result = "org.treblereel.gwt.rest.client.proxy.BinaryBodies.toByteBuffer(response)";
-        } else {
-            responseType = "BINARY";
-            result = "org.treblereel.gwt.rest.client.proxy.BinaryBodies.toBytes(response)";
-        }
+        String responseType = "BINARY";
+        String result = "org.treblereel.gwt.rest.client.proxy.BinaryBodies.toBytes(response)";
         sb.append("new org.treblereel.gwt.rest.client.proxy.ResponseHandler<")
                 .append(type).append(">() {\n");
         sb.append("  @Override public ").append(type)

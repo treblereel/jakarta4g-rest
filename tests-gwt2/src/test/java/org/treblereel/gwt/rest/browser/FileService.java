@@ -15,9 +15,6 @@
  */
 package org.treblereel.gwt.rest.browser;
 
-import java.nio.ByteBuffer;
-
-import elemental2.dom.Blob;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -32,16 +29,6 @@ public interface FileService {
     @Path("/{name}")
     @Produces("application/octet-stream")
     byte[] bytes(@PathParam("name") String name);
-
-    @GET
-    @Path("/{name}")
-    @Produces("application/octet-stream")
-    ByteBuffer buffer(@PathParam("name") String name);
-
-    @GET
-    @Path("/{name}")
-    @Produces("application/octet-stream")
-    Blob blob(@PathParam("name") String name);
 
     @GET
     @Path("/{name}/description")

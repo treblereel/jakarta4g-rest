@@ -19,8 +19,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.nio.ByteBuffer;
-
 import com.google.j2cl.junit.apt.J2clTestInput;
 import elemental2.core.Int8Array;
 import elemental2.core.JsDate;
@@ -32,6 +30,7 @@ import elemental2.promise.Promise;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.treblereel.gwt.rest.client.ContentDisposition;
 import org.treblereel.gwt.rest.client.FullResponseCallback;
 import org.treblereel.gwt.rest.client.ResponseCallback;
 import org.treblereel.gwt.rest.client.RestConfig;
@@ -93,26 +92,6 @@ public class FetchTransportTest {
             }
             assertEquals("http://localhost/api/files/a.bin", FakeFetch.lastUrl());
         }, () -> proxy.bytes("a.bin"));
-    }
-
-    @Test(timeout = 5000)
-    public Promise<Object> testByteBuffer() {
-        FakeFetch.respond(200, FakeFetch.allBytes());
-        return expect((ByteBuffer buffer) -> {
-            assertEquals(256, buffer.remaining());
-            assertEquals((byte) 0, buffer.get(0));
-            assertEquals((byte) 0x7F, buffer.get(127));
-            assertEquals((byte) 0xFF, buffer.get(255));
-        }, () -> proxy.buffer("a.bin"));
-    }
-
-    @Test(timeout = 5000)
-    public Promise<Object> testBlob() {
-        FakeFetch.respond(200, FakeFetch.allBytes(), "Content-Type", "image/png");
-        return expect((Blob blob) -> {
-            assertEquals(256, (int) blob.size);
-            assertEquals("image/png", blob.type);
-        }, () -> proxy.blob("a.png"));
     }
 
     @Test(timeout = 5000)
@@ -275,5 +254,81 @@ public class FetchTransportTest {
             assertTrue(file instanceof Blob);
             assertEquals(3, (int) ((Blob) file).size);
         }, () -> proxy.form("holiday", raw));
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testFileNameOfTheDownload() {
+        FakeFetch.respond(200, FakeFetch.allBytes(), "Content-Disposition",
+                "attachment; filename=\"EUR.txt\"; filename*=UTF-8''%E2%82%AC%20na%C3%AFve.txt");
+        return new Promise<>((resolve, reject) -> {
+            proxy.onError((response, error) -> reject.onInvoke(error));
+            proxy.call((FullResponseCallback<byte[]>) (bytes, response) -> {
+                try {
+                    assertEquals("\u20ac na\u00efve.txt", ContentDisposition.fileName(response));
+                    resolve.onInvoke((Object) null);
+                } catch (Throwable t) {
+                    reject.onInvoke(t);
+                }
+            }).bytes("a.bin");
+        });
+    }
+
+    /** The bytes the fake fetch was given as the request body. */
+    private static byte[] sentBytes() {
+        Int8Array sent = (Int8Array) FakeFetch.lastInit().getBody();
+        byte[] bytes = new byte[sent.length];
+        for (int i = 0; i < bytes.length; i++) {
+            bytes[i] = sent.getAt(i).byteValue();
+        }
+        return bytes;
+    }
+
+    /** A filter that signs the body: it sees the bytes of the call and sends others. */
+    private static RestConfig.Builder signing(Object[] seen) {
+        return RestConfig.builder().requestFilter(ctx -> {
+            seen[0] = ctx.getRawBody();
+            byte[] original = (byte[]) ctx.getRawBody();
+            byte[] signed = new byte[original.length + 1];
+            System.arraycopy(original, 0, signed, 0, original.length);
+            signed[original.length] = (byte) 0xA5;
+            ctx.setRawBody(signed);
+        });
+    }
+
+    /** A filter that sends a Blob of its own instead of the bytes of the call. */
+    private static RestConfig.Builder sendingBlob(Blob blob) {
+        return RestConfig.builder().requestFilter(ctx -> ctx.setRawBody(blob));
+    }
+
+    private static Blob blobOfThreeBytes() {
+        return new Blob(new Blob.ConstructorBlobPartsArrayUnionType[] {
+                Blob.ConstructorBlobPartsArrayUnionType.of(new Int8Array(3))});
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testFilterReplacesTheBinaryBody() {
+        FakeFetch.respond(200, "stored");
+        byte[] content = {1, 2, (byte) 0xFF};
+        Object[] seen = new Object[1];
+        proxy = proxy(signing(seen));
+        return expect((String reply) -> {
+            assertTrue("the filter sees the bytes of the call", seen[0] == (Object) content);
+            byte[] sent = sentBytes();
+            assertEquals(4, sent.length);
+            assertEquals(1, sent[0]);
+            assertEquals(2, sent[1]);
+            assertEquals((byte) 0xFF, sent[2]);
+            assertEquals((byte) 0xA5, sent[3]);
+        }, () -> proxy.upload(content));
+    }
+
+    @Test(timeout = 5000)
+    public Promise<Object> testFilterCanSendABlob() {
+        FakeFetch.respond(200, "stored");
+        Blob blob = blobOfThreeBytes();
+        proxy = proxy(sendingBlob(blob));
+        return expect((String reply) ->
+                assertTrue(FakeFetch.lastInit().getBody() == (Object) blob),
+                () -> proxy.upload(new byte[] {1}));
     }
 }

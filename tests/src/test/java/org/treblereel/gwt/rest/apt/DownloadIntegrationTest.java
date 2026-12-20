@@ -19,8 +19,6 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import java.nio.ByteBuffer;
-
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -68,18 +66,6 @@ public class DownloadIntegrationTest {
         assertArrayEquals(EmbeddedTestServer.downloadContent(), result[0]);
         assertEquals("attachment; filename=\"report.bin\"",
                 response[0].getHeader("Content-disposition"));
-    }
-
-    @Test
-    public void testByteBuffer() {
-        ByteBuffer[] result = new ByteBuffer[1];
-
-        new DownloadService_RestCaller(config).call(r -> result[0] = (ByteBuffer) r)
-                .buffer("report.bin");
-
-        byte[] bytes = new byte[result[0].remaining()];
-        result[0].get(bytes);
-        assertArrayEquals(EmbeddedTestServer.downloadContent(), bytes);
     }
 
     @Test

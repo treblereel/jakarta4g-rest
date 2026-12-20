@@ -55,8 +55,7 @@ public class MockTransport implements RestTransport {
 
     /** A successful response whose body was read as bytes, as for a downloaded file. */
     public void setBinaryResponse(int status, byte[] body, Map<String, String> headers) {
-        this.cannedResponse = new RestResponse(status, "OK", null, headers,
-                java.nio.ByteBuffer.wrap(body));
+        this.cannedResponse = new RestResponse(status, "OK", null, headers, body);
         this.cannedError = null;
     }
 
