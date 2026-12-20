@@ -42,3 +42,5 @@ build/
 .idea
 ### Maven flatten plugin ###
 .flattened-pom.xml
+### Maven shade plugin ###
+dependency-reduced-pom.xml

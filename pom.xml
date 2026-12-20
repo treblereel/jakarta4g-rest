@@ -6,7 +6,7 @@
 
     <groupId>org.treblereel.gwt.jakarta.rest</groupId>
     <artifactId>jakarta4g-rest-parent</artifactId>
-    <version>0.3-SNAPSHOT</version>
+    <version>9999-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>GWT/J2CL Jakarta REST parent</name>
@@ -17,6 +17,8 @@
         <module>api</module>
         <module>processor</module>
         <module>tests</module>
+        <module>tests-j2cl</module>
+        <module>tests-gwt2</module>
     </modules>
 
     <scm>
@@ -42,8 +44,8 @@
     <developers>
         <developer>
             <id>treblereel</id>
-            <name>treblereel</name>
-            <url>https://github.com/treblereel</url>
+            <name>Dmitrii Tikhomirov</name>
+            <email>chani.liet@gmail.com</email>
         </developer>
     </developers>
 
@@ -154,19 +156,6 @@
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>attach-sources</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
                 <version>${maven.javadoc.plugin}</version>
                 <configuration>
@@ -179,12 +168,20 @@
     <profiles>
         <profile>
             <id>release</id>
-            <modules>
-                <module>api</module>
-                <module>processor</module>
-            </modules>
             <build>
                 <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>
@@ -249,14 +246,6 @@
                     </plugin>
                 </plugins>
             </build>
-        </profile>
-        <profile>
-            <!-- Runs the client in a browser, compiled by J2CL and by GWT2: mvn install -Pbrowser-tests -->
-            <id>browser-tests</id>
-            <modules>
-                <module>tests-j2cl</module>
-                <module>tests-gwt2</module>
-            </modules>
         </profile>
     </profiles>
 

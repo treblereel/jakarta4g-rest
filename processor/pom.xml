@@ -5,7 +5,7 @@
     <parent>
         <artifactId>jakarta4g-rest-parent</artifactId>
         <groupId>org.treblereel.gwt.jakarta.rest</groupId>
-        <version>0.3-SNAPSHOT</version>
+        <version>9999-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -44,28 +44,6 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <!-- JDK 23+ no longer runs processors found on the classpath: AutoService
-                         would not register RestProcessorEntry. -->
-                    <proc>full</proc>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-source-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>attach-sources</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
                 <executions>
                     <execution>
@@ -90,4 +68,25 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <!-- JDK 23+ no longer runs processors found on the classpath: AutoService would not
+                 register RestProcessorEntry. javac before 21 does not know -proc:full. -->
+            <id>proc-full</id>
+            <activation>
+                <jdk>[21,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <proc>full</proc>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
