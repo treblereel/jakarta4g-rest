@@ -71,6 +71,9 @@ public class FetchTransportGwtTest extends GWTTestCase {
         FakeFetch.respond(200, FakeFetch.allBytes());
         delayTestFinish(TIMEOUT);
         proxy.call((ResponseCallback<byte[]>) bytes -> later(() -> {
+            // A real Java array, not a typed-array view: issue #1.
+            Object array = bytes;
+            assertTrue(array instanceof byte[]);
             assertEquals(256, bytes.length);
             for (int i = 0; i < 256; i++) {
                 assertEquals((byte) i, bytes[i]);

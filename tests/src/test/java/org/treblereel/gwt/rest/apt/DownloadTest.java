@@ -27,6 +27,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.treblereel.gwt.rest.apt.mock.MockTransport;
 import org.treblereel.gwt.rest.apt.service.DownloadService_RestCaller;
+import org.treblereel.gwt.rest.apt.service.UndeclaredDownloadService_RestCaller;
 import org.treblereel.gwt.rest.client.FullResponseCallback;
 import org.treblereel.gwt.rest.client.RestConfig;
 import org.treblereel.gwt.rest.client.RestException;
@@ -146,6 +147,71 @@ public class DownloadTest {
 
         assertEquals(ResponseType.BLOB, transport.getLastRequest().getResponseType());
         assertNull(result[0]);
+    }
+
+    @Test
+    public void testMethodOfTheIssue() {
+        transport.setBinaryResponse(200, FILE, Collections.emptyMap());
+        byte[][] result = new byte[1][];
+
+        proxy.call(r -> result[0] = (byte[]) r).raw("/tmp/a.png");
+
+        assertTrue(transport.getLastRequest().getUrl().endsWith("/api/download/raw?path=/tmp/a.png"));
+        assertEquals("*/*", transport.getLastRequest().getHeaders().get("Accept"));
+        assertArrayEquals(FILE, result[0]);
+    }
+
+    @Test
+    public void testDeclaredPromiseOfBytes() {
+        transport.setBinaryResponse(200, FILE, Collections.emptyMap());
+        byte[][] result = new byte[1][];
+
+        proxy.later("a.png").then(r -> result[0] = r);
+
+        assertEquals(ResponseType.BINARY, transport.getLastRequest().getResponseType());
+        assertArrayEquals(FILE, result[0]);
+    }
+
+    @Test
+    public void testAnyTypeIsAcceptedWithoutProduces() {
+        transport.setBinaryResponse(200, FILE, Collections.emptyMap());
+        new UndeclaredDownloadService_RestCaller(config.build()).call(r -> { }).bytes("a.png");
+
+        assertEquals("*/*", transport.getLastRequest().getHeaders().get("Accept"));
+    }
+
+    @Test
+    public void testJsonErrorReachesTheExceptionMapper() {
+        String json = "{\"error\":\"forbidden\",\"path\":\"a.png\"}";
+        transport.setResponse(403, "Forbidden", json);
+        RestResponse[] mapped = new RestResponse[1];
+        proxy = new DownloadService_RestCaller(config
+                .exceptionMapper(response -> {
+                    mapped[0] = response;
+                    return null;
+                })
+                .build());
+        Throwable[] error = new Throwable[1];
+
+        proxy.onError((resp, e) -> error[0] = e);
+        proxy.call(r -> { }).bytes("a.png");
+
+        assertEquals(json, mapped[0].getBody());
+        assertTrue(error[0] instanceof RestException);
+        assertEquals(403, ((RestException) error[0]).getResponse().getStatusCode());
+        assertEquals(json, ((RestException) error[0]).getResponse().getBody());
+    }
+
+    @Test
+    public void testDeclaredPromiseOfBytesIsRejectedOnError() {
+        transport.setResponse(404, "Not Found", "{\"error\":\"missing\"}");
+        Throwable[] error = new Throwable[1];
+
+        proxy.later("missing.bin").catchError(e -> error[0] = e);
+
+        assertTrue(error[0] instanceof RestException);
+        assertEquals("{\"error\":\"missing\"}",
+                ((RestException) error[0]).getResponse().getBody());
     }
 
     @Test

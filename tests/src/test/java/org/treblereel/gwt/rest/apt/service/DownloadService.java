@@ -22,6 +22,9 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import org.treblereel.gwt.rest.client.RestPromise;
 
 /** Methods that download a file. */
 @Path("/api/download")
@@ -39,4 +42,15 @@ public interface DownloadService {
     @GET
     @Path("/{name}")
     Blob blob(@PathParam("name") String name);
+
+    /** The method of issue #1. */
+    @GET
+    @Path("/raw")
+    @Produces(MediaType.WILDCARD)
+    byte[] raw(@QueryParam("path") String path);
+
+    @GET
+    @Path("/{name}")
+    RestPromise<byte[]> later(@PathParam("name") String name);
 }
+

@@ -72,10 +72,7 @@ public class MethodBodyGenerator {
                     .append(OCTET_STREAM).append("\");\n");
         }
 
-        if (method.getProduces() != null) {
-            sb.append("_headerParams.put(\"Accept\", \"")
-                    .append(method.getProduces()).append("\");\n");
-        }
+        generateAccept(sb, method);
 
         sb.append("String _url = org.treblereel.gwt.rest.client.proxy.UrlBuilder.resolvePathParams(\"")
                 .append(fullPath).append("\", _pathParams);\n");
@@ -130,10 +127,7 @@ public class MethodBodyGenerator {
             }
         }
 
-        if (method.getProduces() != null) {
-            sb.append("_headerParams.put(\"Accept\", \"")
-                    .append(method.getProduces()).append("\");\n");
-        }
+        generateAccept(sb, method);
 
         sb.append("String _url = org.treblereel.gwt.rest.client.proxy.UrlBuilder.resolvePathParams(\"")
                 .append(fullPath).append("\", _pathParams);\n");
@@ -260,6 +254,21 @@ public class MethodBodyGenerator {
             }
         } else {
             sb.append("_body = String.valueOf(").append(varName).append(");\n");
+        }
+    }
+
+    /**
+     * The Accept header: from {@code @Produces}, or any type for a method that downloads a file
+     * and declares none.
+     */
+    private void generateAccept(StringBuilder sb, RestMethodDefinition method) {
+        String accept = method.getProduces();
+        if (accept == null && !method.isVoidReturn()
+                && mapperResolver.isBinary(method.getEffectiveReturnType())) {
+            accept = MediaType.WILDCARD;
+        }
+        if (accept != null) {
+            sb.append("_headerParams.put(\"Accept\", \"").append(accept).append("\");\n");
         }
     }
 
@@ -450,10 +459,7 @@ public class MethodBodyGenerator {
                     .append(OCTET_STREAM).append("\");\n");
         }
 
-        if (method.getProduces() != null) {
-            sb.append("_headerParams.put(\"Accept\", \"")
-                    .append(method.getProduces()).append("\");\n");
-        }
+        generateAccept(sb, method);
 
         sb.append("String _url = org.treblereel.gwt.rest.client.proxy.UrlBuilder.resolvePathParams(\"")
                 .append(fullPath).append("\", _pathParams);\n");

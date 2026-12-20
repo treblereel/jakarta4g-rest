@@ -77,6 +77,9 @@ public class FetchTransportTest {
     public Promise<Object> testBytes() {
         FakeFetch.respond(200, FakeFetch.allBytes());
         return expect((byte[] bytes) -> {
+            // A real Java array, not a typed-array view: issue #1.
+            Object array = bytes;
+            assertTrue(array instanceof byte[]);
             assertEquals(256, bytes.length);
             for (int i = 0; i < 256; i++) {
                 assertEquals((byte) i, bytes[i]);
