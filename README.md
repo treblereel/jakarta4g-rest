@@ -19,10 +19,6 @@ Compile-time JAX-RS proxy generator for [J2CL](https://github.com/google/j2cl) a
 
 ## Maven Setup
 
-The latest release on Maven Central is `0.2`. Features marked *since 0.3* are on the
-`development` branch and come with the next release; to try them, build the project and use
-`9999-SNAPSHOT`.
-
 Add the runtime API as a dependency, and both annotation processors — this one and
 mapper-json's, which writes the JSON mappers of your model classes — to the compiler:
 
@@ -31,7 +27,7 @@ mapper-json's, which writes the JSON mappers of your model classes — to the co
     <dependency>
         <groupId>org.treblereel.gwt.jakarta.rest</groupId>
         <artifactId>api</artifactId>
-        <version>0.2</version>
+        <version>0.3</version>
     </dependency>
 </dependencies>
 
@@ -45,7 +41,7 @@ mapper-json's, which writes the JSON mappers of your model classes — to the co
                     <path>
                         <groupId>org.treblereel.gwt.jakarta.rest</groupId>
                         <artifactId>processor</artifactId>
-                        <version>0.2</version>
+                        <version>0.3</version>
                     </path>
                     <path>
                         <groupId>org.treblereel.gwt.json.mapper</groupId>
@@ -185,7 +181,7 @@ RestConfig config = RestConfig.builder()
 | `transport(RestTransport)` | `FetchTransport` | HTTP transport implementation |
 | `requestFilter(ClientRequestFilter)` | — | Request interceptor (can add multiple) |
 | `responseFilter(ClientResponseFilter)` | — | Response interceptor (can add multiple) |
-| `timeoutMs(int)` | `0` (none) | Request timeout in milliseconds; fails the call with `RestTimeoutException` (*since 0.3*) |
+| `timeoutMs(int)` | `0` (none) | Request timeout in milliseconds; fails the call with `RestTimeoutException` |
 | `retryPolicy(RetryPolicy)` | `null` (none) | Automatic retry configuration |
 | `scheduler(Scheduler)` | — | Custom task scheduler for retry delays |
 | `exceptionMapper(ExceptionMapper)` | `null` | Maps HTTP errors to custom exception types |
@@ -219,7 +215,7 @@ service.call((FullResponseCallback<User>) (user, response) -> {
 **Important:** Set callbacks *before* calling the service method. The method call triggers the HTTP request.
 
 An exception thrown by your callback is not taken for a failed request: it is neither passed
-to the error callback nor retried (*since 0.3*).
+to the error callback nor retried.
 
 ## Promise API
 
@@ -291,7 +287,7 @@ RestConfig config = RestConfig.builder()
 ```
 
 A body that is not text — `byte[]`, or the parts of a multipart form — is in
-`ctx.getRawBody()`, and `ctx.setRawBody(...)` replaces it, for example to sign it (*since 0.3*).
+`ctx.getRawBody()`, and `ctx.setRawBody(...)` replaces it, for example to sign it.
 In the browser, a filter can send a `Blob` this way.
 
 ### Response Filter
@@ -454,7 +450,7 @@ String upload(@FormParam("title") String title, @FormParam("file") byte[] file);
 
 Multipart needs a browser transport.
 
-## Files *(since 0.3)*
+## Files
 
 A file is a `byte[]`, so the interface stays a plain Jakarta REST interface that a server can
 implement too:
@@ -519,12 +515,12 @@ A body or a result can be:
 
 - `void`, `Void` or `RestPromise<Void>` — no result
 - a primitive or its wrapper, or `String` — sent and read as text
-- `byte[]` — sent and read as bytes (*since 0.3*)
+- `byte[]` — sent and read as bytes
 - a JSON model class, or a `List` of one — sent and read as JSON
 
 Anything else — `Map`, `Set`, arrays, `List<String>`, `Object`, interfaces, abstract or generic
 classes, or classes of the JDK, Jakarta or elemental2 such as `Date`, `InputStream` or `Blob` — is
-a compile error on the method (*since 0.3*):
+a compile error on the method:
 
 ```
 Method 'tags': the result java.util.List<java.lang.String> is not supported: it holds
