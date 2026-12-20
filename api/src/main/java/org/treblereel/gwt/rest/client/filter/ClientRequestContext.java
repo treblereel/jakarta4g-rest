@@ -27,6 +27,7 @@ public class ClientRequestContext {
     private String method;
     private final Map<String, String> headers;
     private String body;
+    private Object rawBody;
     private final Map<String, Object> properties;
     private RestResponse abortResponse;
 
@@ -65,6 +66,20 @@ public class ClientRequestContext {
 
     public void setBody(String body) {
         this.body = body;
+    }
+
+    /**
+     * The body when it is not text: a {@code byte[]} or a
+     * {@link org.treblereel.gwt.rest.client.proxy.MultipartBody}; null when the body is text,
+     * or there is none.
+     */
+    public Object getRawBody() {
+        return rawBody;
+    }
+
+    /** Replaces the body that is not text; the transport sends it instead of the text body. */
+    public void setRawBody(Object rawBody) {
+        this.rawBody = rawBody;
     }
 
     public Object getProperty(String name) {

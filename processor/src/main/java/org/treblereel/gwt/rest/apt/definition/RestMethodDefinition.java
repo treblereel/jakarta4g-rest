@@ -33,6 +33,7 @@ public class RestMethodDefinition {
     private final boolean promiseReturn;
     private final TypeMirror promiseInnerType;
     private final List<RestParamDefinition> params = new ArrayList<>();
+    private javax.lang.model.element.ExecutableElement element;
 
     public RestMethodDefinition(String name, String httpMethod, String path,
             TypeMirror returnType, String produces, String consumes) {
@@ -109,10 +110,18 @@ public class RestMethodDefinition {
         return promiseReturn && promiseInnerType != null ? promiseInnerType : returnType;
     }
 
+    /** No result: {@code void}, {@code Void} or {@code RestPromise<Void>}. */
     public boolean isVoidReturn() {
-        if (promiseReturn && promiseInnerType != null) {
-            return promiseInnerType.getKind().name().equals("VOID");
-        }
-        return returnType.getKind().name().equals("VOID");
+        TypeMirror type = promiseReturn && promiseInnerType != null ? promiseInnerType : returnType;
+        return type.getKind().name().equals("VOID") || type.toString().equals("java.lang.Void");
+    }
+
+    /** The method, for errors that point at it; null when it was not parsed from source. */
+    public javax.lang.model.element.ExecutableElement getElement() {
+        return element;
+    }
+
+    public void setElement(javax.lang.model.element.ExecutableElement element) {
+        this.element = element;
     }
 }

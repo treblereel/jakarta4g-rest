@@ -49,6 +49,9 @@ public class EmbeddedTestServer {
         server.createContext("/api/retry", this::handleRetry);
         server.createContext("/api/form", this::handleForm);
         server.createContext("/api/defaults", this::handleDefaults);
+        server.createContext("/api/download", this::handleDownload);
+        server.createContext("/api/slow", this::handleSlow);
+        server.createContext("/api/echo-bytes", this::handleEchoBytes);
         server.createContext("/api", this::handleApiRoot);
 
         server.start();
@@ -326,6 +329,57 @@ public class EmbeddedTestServer {
             }
         }
         exchange.close();
+    }
+
+    /** Every byte value, so that a test sees that no byte was read as text. */
+    public static byte[] downloadContent() {
+        byte[] bytes = new byte[256];
+        for (int i = 0; i < bytes.length; i++) {
+            bytes[i] = (byte) i;
+        }
+        return bytes;
+    }
+
+    private void handleDownload(HttpExchange exchange) throws IOException {
+        String name = exchange.getRequestURI().getPath().substring("/api/download/".length());
+        if (name.equals("missing.bin")) {
+            respond(exchange, 404, "no such file: " + name);
+            return;
+        }
+        byte[] bytes = name.equals("empty.bin") ? new byte[0] : downloadContent();
+        exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+        exchange.getResponseHeaders().set("Content-Disposition",
+                "attachment; filename=\"" + name + "\"");
+        exchange.sendResponseHeaders(200, bytes.length == 0 ? -1 : bytes.length);
+        if (bytes.length > 0) {
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        }
+        exchange.close();
+    }
+
+    /** Answers with the bytes it received, in hexadecimal, and the content type. */
+    private void handleEchoBytes(HttpExchange exchange) throws IOException {
+        byte[] bytes;
+        try (InputStream is = exchange.getRequestBody()) {
+            bytes = is.readAllBytes();
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : bytes) {
+            hex.append(String.format("%02x", b));
+        }
+        respond(exchange, 200, exchange.getRequestHeaders().getFirst("Content-Type") + " " + hex);
+    }
+
+    /** Answers after a second, for a client that gives up before. */
+    private void handleSlow(HttpExchange exchange) throws IOException {
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        respond(exchange, 200, "late");
     }
 
     private void respondJson(HttpExchange exchange, int status, String body) throws IOException {

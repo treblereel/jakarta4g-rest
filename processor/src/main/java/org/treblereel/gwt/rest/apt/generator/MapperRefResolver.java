@@ -17,6 +17,7 @@
 package org.treblereel.gwt.rest.apt.generator;
 
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -60,6 +61,19 @@ public class MapperRefResolver {
         return type.toString().equals("java.lang.String");
     }
 
+    public boolean isByteArray(TypeMirror type) {
+        return type.getKind() == TypeKind.ARRAY
+                && ((ArrayType) type).getComponentType().getKind() == TypeKind.BYTE;
+    }
+
+    /**
+     * A type whose value is the body as bytes, not as text: such as a downloaded file. Only
+     * {@code byte[]}, so that the same interface works on a Jakarta REST server.
+     */
+    public boolean isBinary(TypeMirror type) {
+        return isByteArray(type);
+    }
+
     public boolean isPrimitive(TypeMirror type) {
         return type.getKind().isPrimitive();
     }
@@ -80,7 +94,8 @@ public class MapperRefResolver {
         if (type.getKind() == TypeKind.VOID) {
             return false;
         }
-        if (isPrimitive(type) || isBoxedPrimitive(type) || isString(type)) {
+        if (isPrimitive(type) || isBoxedPrimitive(type) || isString(type)
+                || isBinary(type)) {
             return false;
         }
         return true;

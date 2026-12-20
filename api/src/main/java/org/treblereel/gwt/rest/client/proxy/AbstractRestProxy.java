@@ -52,10 +52,20 @@ public abstract class AbstractRestProxy {
         return config;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected <R> void doSend(String httpMethod, String path,
             Map<String, String> headers, Map<String, String> queryParams,
             String body, ResponseHandler<R> handler) {
+        doSend(httpMethod, path, headers, queryParams, body, null, handler);
+    }
+
+    /**
+     * @param rawBody a body that is sent as it is instead of {@code body}, such as the
+     *     {@code byte[]} of a method that consumes a file; null if there is none
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    protected <R> void doSend(String httpMethod, String path,
+            Map<String, String> headers, Map<String, String> queryParams,
+            String body, Object rawBody, ResponseHandler<R> handler) {
 
         String url = buildUrl(path, queryParams);
         Map<String, String> allHeaders = mergeHeaders(headers);
@@ -69,6 +79,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, body);
+        reqCtx.setRawBody(rawBody);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -83,7 +94,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody());
+                reqCtx.getHeaders(), reqCtx.getBody(), reqCtx.getRawBody(), handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -116,18 +128,20 @@ public abstract class AbstractRestProxy {
                     currentSuccess.onSuccess(null);
                 }
             } else {
+                R result;
                 try {
-                    R result = handler.deserialize(response.getBody());
-                    if (currentFullResponse != null) {
-                        ((FullResponseCallback) currentFullResponse)
-                                .onSuccess(result, response);
-                    } else if (currentSuccess != null) {
-                        ((ResponseCallback) currentSuccess).onSuccess(result);
-                    }
+                    result = handler.deserialize(response);
                 } catch (Throwable t) {
                     if (currentError != null) {
                         currentError.onError(response, t);
                     }
+                    return;
+                }
+                // Outside the try: what the caller's own callback throws is not a bad response.
+                if (currentFullResponse != null) {
+                    ((FullResponseCallback) currentFullResponse).onSuccess(result, response);
+                } else if (currentSuccess != null) {
+                    ((ResponseCallback) currentSuccess).onSuccess(result);
                 }
             }
         } else {
@@ -137,10 +151,17 @@ public abstract class AbstractRestProxy {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     protected <R> RestPromise<R> doSendWithPromise(String httpMethod, String path,
             Map<String, String> headers, Map<String, String> queryParams,
             String body, ResponseHandler<R> handler) {
+        return doSendWithPromise(httpMethod, path, headers, queryParams, body, null, handler);
+    }
+
+    /** @param rawBody as in {@link #doSend(String, String, Map, Map, String, Object, ResponseHandler)} */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    protected <R> RestPromise<R> doSendWithPromise(String httpMethod, String path,
+            Map<String, String> headers, Map<String, String> queryParams,
+            String body, Object rawBody, ResponseHandler<R> handler) {
 
         RestPromise<R> promise = new RestPromise<>();
         String url = buildUrl(path, queryParams);
@@ -148,6 +169,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, body);
+        reqCtx.setRawBody(rawBody);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -161,7 +183,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), reqCtx.getBody());
+                reqCtx.getHeaders(), reqCtx.getBody(), reqCtx.getRawBody(), handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override
@@ -186,12 +209,15 @@ public abstract class AbstractRestProxy {
             if (handler.isVoid()) {
                 ((RestPromise) promise).resolve(null);
             } else {
+                R result;
                 try {
-                    R result = handler.deserialize(response.getBody());
-                    promise.resolve(result);
+                    result = handler.deserialize(response);
                 } catch (Throwable t) {
                     promise.reject(t);
+                    return;
                 }
+                // Outside the try: what the caller's then() throws does not reject the promise.
+                promise.resolve(result);
             }
         } else {
             promise.reject(createException(response));
@@ -239,7 +265,8 @@ public abstract class AbstractRestProxy {
     private void retryLater(RestRequest request, ClientRequestContext reqCtx,
             TransportCallback resultCallback, int attempt) {
         int delay = config.getRetryPolicy().getDelayForAttempt(attempt);
-        Scheduler scheduler = config.getScheduler();
+        Scheduler scheduler = config.getScheduler() != null
+                ? config.getScheduler() : config.getTransport().getScheduler();
         Runnable retry = () -> {
             refreshBearerToken(reqCtx);
             sendWithRetry(request, reqCtx, resultCallback, attempt + 1);
@@ -293,6 +320,7 @@ public abstract class AbstractRestProxy {
 
         ClientRequestContext reqCtx = new ClientRequestContext(
                 url, httpMethod, allHeaders, null);
+        reqCtx.setRawBody(multipart);
 
         List<ClientRequestFilter> reqFilters = config.getRequestFilters();
         for (ClientRequestFilter filter : reqFilters) {
@@ -307,7 +335,8 @@ public abstract class AbstractRestProxy {
 
         RestRequest request = new RestRequest(
                 reqCtx.getUrl(), reqCtx.getMethod(),
-                reqCtx.getHeaders(), null, multipart);
+                reqCtx.getHeaders(), null, reqCtx.getRawBody(), handler.responseType(),
+                config.getTimeoutMs());
 
         sendWithRetry(request, reqCtx, new TransportCallback() {
             @Override

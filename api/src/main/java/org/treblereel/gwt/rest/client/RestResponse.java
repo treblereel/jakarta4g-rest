@@ -25,9 +25,20 @@ public class RestResponse {
     private final String statusText;
     private final String body;
     private final Map<String, String> headers;
+    private final Object rawBody;
 
     public RestResponse(int statusCode, String statusText, String body,
             Map<String, String> headers) {
+        this(statusCode, statusText, body, headers, null);
+    }
+
+    /**
+     * @param rawBody the body when it was not read as text, as the request's
+     *     {@link org.treblereel.gwt.rest.client.transport.ResponseType} asked; null otherwise
+     */
+    public RestResponse(int statusCode, String statusText, String body,
+            Map<String, String> headers, Object rawBody) {
+        this.rawBody = rawBody;
         this.statusCode = statusCode;
         this.statusText = statusText;
         this.body = body;
@@ -44,6 +55,13 @@ public class RestResponse {
 
     public String getBody() {
         return body;
+    }
+
+    /**
+     * The body as a {@code byte[]} when it was read as bytes; null when it was read as text.
+     */
+    public Object getRawBody() {
+        return rawBody;
     }
 
     public String getHeader(String name) {

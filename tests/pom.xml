@@ -5,7 +5,7 @@
     <parent>
         <artifactId>jakarta4g-rest-parent</artifactId>
         <groupId>org.treblereel.gwt.jakarta.rest</groupId>
-        <version>0.2</version>
+        <version>9999-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -32,6 +32,13 @@
             <groupId>org.glassfish</groupId>
             <artifactId>jakarta.json</artifactId>
             <version>2.0.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- For the tests that compile an interface with the processor and read its errors. -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>processor</artifactId>
+            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

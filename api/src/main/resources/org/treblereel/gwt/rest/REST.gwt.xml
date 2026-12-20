@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <module>
     <inherits name="elemental2.dom.Dom"/>
+    <!-- The JSON mapper: ListMapper and the generated mappers of the models. -->
+    <inherits name="org.treblereel.gwt.json.Mapper"/>
 
     <source path="client"/>
 </module>

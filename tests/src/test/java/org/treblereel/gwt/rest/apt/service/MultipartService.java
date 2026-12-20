@@ -45,4 +45,10 @@ public interface MultipartService {
     @Consumes("multipart/form-data")
     String uploadWithQuery(@QueryParam("overwrite") boolean overwrite,
             @FormParam("content") String content);
+
+    @POST
+    @Path("/files")
+    @Consumes("multipart/form-data")
+    String uploadFiles(@FormParam("title") String title,
+            @FormParam("raw") byte[] raw);
 }

@@ -16,6 +16,16 @@
 
 package org.treblereel.gwt.rest.client.transport;
 
+import org.treblereel.gwt.rest.client.Scheduler;
+
 public interface RestTransport {
     void send(RestRequest request, TransportCallback callback);
+
+    /**
+     * How a retry waits for its delay when {@link org.treblereel.gwt.rest.client.RestConfig}
+     * sets no scheduler; null to retry at once.
+     */
+    default Scheduler getScheduler() {
+        return null;
+    }
 }

@@ -27,11 +27,13 @@ public class ClientResponseContext {
     private String statusText;
     private String body;
     private final Map<String, String> headers;
+    private Object rawBody;
 
     public ClientResponseContext(RestResponse response) {
         this.statusCode = response.getStatusCode();
         this.statusText = response.getStatusText();
         this.body = response.getBody();
+        this.rawBody = response.getRawBody();
         this.headers = new LinkedHashMap<>(response.getHeaders());
     }
 
@@ -59,11 +61,20 @@ public class ClientResponseContext {
         this.body = body;
     }
 
+    /** The body when it was not read as text; see {@link RestResponse#getRawBody()}. */
+    public Object getRawBody() {
+        return rawBody;
+    }
+
+    public void setRawBody(Object rawBody) {
+        this.rawBody = rawBody;
+    }
+
     public Map<String, String> getHeaders() {
         return headers;
     }
 
     public RestResponse toRestResponse() {
-        return new RestResponse(statusCode, statusText, body, headers);
+        return new RestResponse(statusCode, statusText, body, headers, rawBody);
     }
 }
